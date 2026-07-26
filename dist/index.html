@@ -1,0 +1,2573 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Editor local de archivos binarios schema-driven: importa, inspecciona, edita, valida y exporta .bin sin enviar datos a ningún servidor." />
+  <meta name="theme-color" content="#07070a" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <title>BinForge 404 — Editor binario local</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307070a'/%3E%3Cpath d='M8 9h9a4 4 0 0 1 0 8H8Zm0 8h10a4 4 0 0 1 0 8H8Z' fill='none' stroke='%235eead4' stroke-width='2'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <a class="skip-link" href="#fields">Saltar a los campos</a>
+  <main id="app">
+    <header>
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none">
+          <rect x="1" y="1" width="38" height="38" rx="9" stroke="#5eead4" stroke-opacity="0.35" stroke-width="1.5"/>
+          <path d="M12 11h11a5 5 0 0 1 0 10H12Zm0 10h12a5 5 0 0 1 0 10H12Z" stroke="#5eead4" stroke-width="2" fill="none" stroke-linejoin="round"/>
+          <circle cx="29" cy="11" r="1.6" fill="#5eead4"/>
+        </svg>
+      </div>
+      <div>
+        <span class="eyebrow">Editor binario schema-driven</span>
+        <h1><span class="brand">BinForge</span> <span class="suffix">404</span></h1>
+        <p class="subtitle">Abre un archivo, edita campos tipados, verifica su integridad y exporta una copia reparada. Todo se procesa localmente en tu navegador.</p>
+      </div>
+    </header>
+    <section id="toolbar" class="panel" aria-label="Acciones"></section>
+    <section id="notice" class="panel notice-panel" hidden aria-live="polite"></section>
+    <section id="error" class="panel" hidden aria-live="assertive"></section>
+    <section id="plugin-choice" class="panel" hidden></section>
+    <section id="status" class="panel" aria-label="Estado del archivo"></section>
+    <section id="fields" class="panel" aria-label="Campos del archivo" tabindex="-1"></section>
+    <section id="validation" class="panel" aria-label="Integridad"></section>
+    <section id="compare" class="panel" aria-label="Comparar archivos"></section>
+    <section id="hex" class="panel" aria-label="Mapa de bytes"></section>
+    <section id="library" class="panel" aria-label="Biblioteca de formatos"></section>
+    <footer>
+      <p>BinForge 404 v3.1.1 · Procesamiento local · Sin telemetría ni subida de archivos.</p>
+    </footer>
+  </main>
+  <style>
+/* ============================================================
+   BinForge 404 — sistema de diseño "blueprint / glass"
+   Un mapa de bytes es la tesis del producto: los tokens y el
+   layout existen para que esa cuadrícula sea lo memorable.
+   ============================================================ */
+
+:root {
+  --void: #07070a;
+  --void-2: #0b0c11;
+  --glass: rgba(19, 21, 29, 0.6);
+  --glass-hi: rgba(28, 31, 42, 0.7);
+  --glass-border: rgba(94, 234, 212, 0.14);
+  --grid-line: rgba(94, 234, 212, 0.055);
+  --grid-line-strong: rgba(94, 234, 212, 0.1);
+  --signal: #5eead4;
+  --signal-soft: rgba(94, 234, 212, 0.16);
+  --signal-dim: #123b38;
+  --ink: #eaeaf2;
+  --ink-dim: #b8bac9;
+  --ink-faint: #9295aa;
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.14);
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.13);
+  --radius: 12px;
+  --radius-sm: 7px;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  transform: translateY(-180%);
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  color: var(--void);
+  background: var(--signal);
+  font-weight: 700;
+}
+.skip-link:focus { transform: translateY(0); }
+
+html { color-scheme: dark; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 14px;
+  background:
+    radial-gradient(circle at 15% -10%, rgba(94, 234, 212, 0.05), transparent 45%),
+    radial-gradient(circle at 100% 10%, rgba(94, 234, 212, 0.035), transparent 40%),
+    linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(var(--grid-line-strong) 1px, transparent 1px) 0 0 / 140px 140px,
+    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px) 0 0 / 140px 140px,
+    var(--void);
+  padding: 2.25rem 1.25rem 4rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  * { scroll-behavior: smooth; }
+}
+
+#app { max-width: 900px; margin: 0 auto; transition: filter 0.15s ease; }
+#app.is-dragging { filter: drop-shadow(0 0 18px rgba(94, 234, 212, 0.35)); }
+#app.is-dragging #toolbar { border-color: var(--signal); background: rgba(94, 234, 212, 0.1); }
+
+/* ── Header ─────────────────────────────────────────────────── */
+
+header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  margin-bottom: 1.4rem;
+  padding: 0 0.15rem;
+}
+
+.mark {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-top: 2px;
+}
+
+.mark svg { width: 100%; height: 100%; display: block; }
+
+h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  margin: 0;
+  line-height: 1.2;
+}
+h1 span.brand { color: var(--ink); }
+h1 span.suffix { color: var(--signal); }
+
+.eyebrow {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 0.3rem;
+}
+
+.subtitle {
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin-top: 0.35rem;
+  max-width: 56ch;
+}
+
+/* ── Panel base (glassmorphism) ───────────────────────────────── */
+
+.panel {
+  position: relative;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  padding: 1.15rem 1.35rem;
+  margin-bottom: 0.85rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03),
+    0 12px 30px -18px rgba(0, 0, 0, 0.6);
+}
+
+h2 {
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-faint);
+  margin: 0 0 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+h2::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--glass-border), transparent);
+}
+
+/* ── Toolbar ────────────────────────────────────────────────── */
+
+#toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem;
+}
+.toolbar-hint {
+  flex: 1 0 100%;
+  margin: 0.15rem 0 0;
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+button {
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-dim);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  padding: 0.5rem 0.95rem 0.5rem 0.8rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+button::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  transition: background 0.15s ease;
+}
+button:hover {
+  color: var(--ink);
+  border-color: rgba(94, 234, 212, 0.35);
+  background: rgba(94, 234, 212, 0.05);
+}
+button:hover::before { background: var(--signal); }
+button:active { transform: translateY(1px); }
+button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+button.primary {
+  color: var(--void);
+  background: var(--signal);
+  border-color: var(--signal);
+  font-weight: 600;
+}
+button.primary::before { background: var(--void); opacity: 0.5; }
+button.primary:hover { background: #7ff2df; border-color: #7ff2df; }
+
+/* ── Estado / dl ────────────────────────────────────────────── */
+
+dl { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1.2rem; margin: 0; font-size: 0.8rem; }
+dt { color: var(--ink-faint); text-transform: uppercase; font-size: 0.66rem; letter-spacing: 0.08em; align-self: center; }
+dd { margin: 0; }
+dd code {
+  font-family: var(--mono);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--glass-border);
+  border-radius: 5px;
+  padding: 0.1rem 0.4rem;
+  color: var(--signal);
+  letter-spacing: 0.02em;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+.tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
+.tag-ready { color: var(--signal); background: var(--signal-soft); border-color: rgba(94, 234, 212, 0.25); }
+.tag-ready::before { background: var(--signal); box-shadow: 0 0 6px var(--signal); }
+.tag-loading { color: var(--warn); background: var(--warn-soft); }
+.tag-loading::before { background: var(--warn); }
+.tag-error, .tag-needs-plugin { color: var(--danger); background: var(--danger-soft); }
+.tag-error::before, .tag-needs-plugin::before { background: var(--danger); }
+.tag-idle { color: var(--ink-faint); background: rgba(255,255,255,0.03); }
+.tag-idle::before { background: var(--ink-faint); }
+
+/* ── Campos ─────────────────────────────────────────────────── */
+
+table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.fields-table thead th {
+  padding: 0 0.5rem 0.55rem 0;
+  color: var(--ink-faint);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--glass-border);
+}
+.fields-table td, .fields-table tbody th {
+  padding: 0.6rem 0.5rem 0.6rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  text-align: left;
+  vertical-align: middle;
+}
+.fields-table tr:last-child td, .fields-table tr:last-child th { border-bottom: none; }
+.fields-table tbody th { width: 40%; font-weight: 400; }
+
+.fkey { color: var(--ink); font-weight: 500; }
+.ftype {
+  display: block;
+  color: var(--ink-faint);
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+  margin-top: 0.1rem;
+}
+
+code.computed {
+  color: var(--ink-dim);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--glass-border);
+  border-radius: 5px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+select, input[type='text'] {
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--ink);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  width: 100%;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+select:hover, input[type='text']:hover { border-color: rgba(94, 234, 212, 0.3); }
+input:focus-visible, select:focus-visible {
+  outline: none;
+  border-color: var(--signal);
+  background: rgba(94, 234, 212, 0.045);
+}
+select { width: auto; margin-right: 0.5rem; }
+
+/* Byte de un campo resaltado en el mapa (hover cruzado) */
+tr.field-row.linked th:first-child .fkey { color: var(--signal); }
+
+/* ── Integridad ─────────────────────────────────────────────── */
+
+ul { list-style: none; margin: 0 0 0.85rem; padding: 0; font-size: 0.82rem; }
+li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.3rem;
+}
+li::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; }
+li.ok { background: var(--signal-soft); color: var(--signal); }
+li.ok::before { background: var(--signal); box-shadow: 0 0 6px var(--signal); }
+li.bad { background: var(--danger-soft); color: #ffb4c0; }
+li.bad::before { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+
+/* ── Mapa de bytes (elemento de firma) ─────────────────────────
+   Cuadrícula tipo plano técnico: regla de offsets + celdas
+   coloreadas por el campo del schema al que pertenecen. */
+
+.bytemap-wrap { overflow-x: auto; padding-bottom: 0.2rem; }
+
+.bytemap {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bytemap th {
+  font-weight: 500;
+  color: var(--ink-faint);
+  padding: 0 3px 4px;
+  text-align: center;
+}
+.bytemap th.corner { color: transparent; }
+
+.bytemap td.offset {
+  color: var(--ink-faint);
+  padding-right: 8px;
+  text-align: right;
+  user-select: none;
+}
+
+.bytemap td.byte {
+  width: 22px;
+  height: 20px;
+  text-align: center;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--ink-dim);
+  cursor: default;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+.bytemap td.byte.zero { color: var(--ink-faint); }
+.bytemap td.byte[data-field]:not(.unmapped) { color: var(--ink); }
+.bytemap td.byte.f-even { background: rgba(94, 234, 212, 0.055); }
+.bytemap td.byte.f-odd { background: rgba(94, 234, 212, 0.09); }
+.bytemap td.byte.f-computed { background: var(--warn-soft); color: #ffd98a; }
+.bytemap td.byte.hot {
+  background: var(--signal) !important;
+  color: var(--void) !important;
+  box-shadow: 0 0 0 1px var(--signal), 0 0 10px rgba(94, 234, 212, 0.6);
+}
+
+.bytemap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-top: 0.8rem;
+  font-size: 0.68rem;
+  color: var(--ink-faint);
+}
+.bytemap-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.bytemap-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+/* ── Error / choice banners ────────────────────────────────── */
+
+.err { color: #ffd0d8; margin: 0; font-size: 0.82rem; }
+.notice { color: var(--signal); margin: 0; font-size: 0.82rem; }
+.notice-panel { border-color: rgba(94, 234, 212, 0.3); background: var(--signal-soft); }
+#error.panel { border-color: rgba(251, 113, 133, 0.3); background: var(--danger-soft); }
+
+.muted { color: var(--ink-faint); font-size: 0.82rem; margin: 0; }
+
+/* ── Arrays editables ───────────────────────────────────────────── */
+
+.array-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 0.35rem;
+}
+.array-grid input { padding: 0.4rem 0.5rem; font-size: 0.76rem; }
+
+/* ── Diff (comparar archivos) ──────────────────────────────────── */
+
+tr.field-row.diff-row { background: rgba(251, 191, 36, 0.04); }
+.diff-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.diff-other {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
+  color: var(--ink-faint);
+}
+.bytemap td.byte.byte-diff {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+.compare-actions { display: flex; gap: 0.55rem; margin-bottom: 0.8rem; }
+
+/* ── Biblioteca de formatos ────────────────────────────────────── */
+
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.7rem;
+}
+.library-card {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem 0.9rem;
+  background: rgba(255, 255, 255, 0.02);
+}
+.library-card strong { display: block; font-size: 0.82rem; margin-bottom: 0.3rem; }
+.library-card p { margin: 0 0 0.7rem; font-size: 0.74rem; line-height: 1.4; }
+.library-card button { width: 100%; justify-content: center; }
+
+/* ── Botones deshabilitados (deshacer/rehacer) ─────────────────── */
+
+button:disabled { opacity: 0.35; cursor: not-allowed; }
+button:disabled:hover { border-color: var(--glass-border); background: rgba(255, 255, 255, 0.03); color: var(--ink-dim); }
+button:disabled::before { background: var(--ink-faint) !important; }
+
+footer {
+  padding: 0.75rem 0.25rem 0;
+  color: var(--ink-faint);
+  font-size: 0.68rem;
+  text-align: center;
+}
+footer p { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  body { padding: 1.5rem 0.85rem 3rem; }
+  #toolbar { padding: 0.75rem; }
+  #toolbar button { flex: 1 1 calc(50% - 0.55rem); justify-content: center; }
+  #toolbar button.primary { flex-basis: 100%; }
+  dl { grid-template-columns: 1fr; }
+  dt { margin-top: 0.4rem; }
+  .fields-table thead { display: none; }
+  .fields-table, .fields-table tbody, .fields-table tr, .fields-table th, .fields-table td { display: block; width: 100%; }
+  .fields-table tr { padding: 0.7rem 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .fields-table tr:last-child { border-bottom: none; }
+  .fields-table td, .fields-table tbody th { padding: 0.25rem 0; border: 0; }
+  .fields-table tbody th { width: 100%; }
+  .compare-actions { flex-direction: column; }
+  .compare-actions button { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 420px) {
+  body { padding-inline: 0.55rem; }
+  .panel { padding: 1rem; border-radius: 10px; }
+  #toolbar button { flex-basis: 100%; }
+}
+
+</style>
+<script>
+"use strict";
+/* BinForge 404 v3.1.1 — artefacto offline generado para verificación. */
+const TYPE_SIZES = {
+    uint8: 1, int8: 1,
+    uint16: 2, int16: 2,
+    uint32: 4, int32: 4,
+    uint64: 8, int64: 8,
+    float32: 4, float64: 8,
+};
+const FIELD_TYPES = new Set([
+    'uint8', 'int8', 'uint16', 'int16', 'uint32', 'int32',
+    'uint64', 'int64', 'float32', 'float64', 'string', 'bytes', 'array',
+]);
+const SCALAR_TYPES = new Set([...FIELD_TYPES].filter(t => t !== 'array'));
+const COMPUTED_KINDS = new Set(['crc32', 'sha-256']);
+const MAX_SCHEMA_FIELDS = 10_000;
+const MAX_ARRAY_ITEMS = 1_000_000;
+const MAX_MAGIC_BYTES = 256;
+const MAX_MAGIC_OFFSET = 4096;
+function isRecord(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function assertPositiveInteger(value, context) {
+    if (!Number.isInteger(value) || value <= 0) {
+        throw new SchemaError(`${context} debe ser un entero > 0.`);
+    }
+}
+function assertNonNegativeInteger(value, context) {
+    if (!Number.isInteger(value) || value < 0) {
+        throw new SchemaError(`${context} debe ser un entero >= 0.`);
+    }
+}
+function scalarByteLength(type, length, context) {
+    if (!SCALAR_TYPES.has(type)) {
+        throw new SchemaError(`${context}: tipo escalar desconocido '${String(type)}'.`);
+    }
+    if (type === 'string' || type === 'bytes') {
+        assertPositiveInteger(length, `${context}: 'length'/'itemLength'`);
+        return length;
+    }
+    return TYPE_SIZES[type];
+}
+function fieldByteLength(field) {
+    if (field.type === 'array') {
+        if (!field.itemType || !SCALAR_TYPES.has(field.itemType)) {
+            throw new SchemaError(`El campo array '${field.key}' requiere un 'itemType' escalar válido.`);
+        }
+        assertPositiveInteger(field.count, `Campo array '${field.key}': 'count'`);
+        if (field.count > MAX_ARRAY_ITEMS) {
+            throw new SchemaError(`Campo array '${field.key}': 'count' excede ${MAX_ARRAY_ITEMS}.`);
+        }
+        const itemSize = scalarByteLength(field.itemType, field.itemLength, `Campo array '${field.key}'`);
+        const total = itemSize * field.count;
+        if (!Number.isSafeInteger(total)) {
+            throw new SchemaError(`Campo array '${field.key}': tamaño total fuera de rango seguro.`);
+        }
+        return total;
+    }
+    if (!FIELD_TYPES.has(field.type)) {
+        throw new SchemaError(`El campo '${field.key}' usa un tipo desconocido '${String(field.type)}'.`);
+    }
+    return scalarByteLength(field.type, field.length, `El campo '${field.key}'`);
+}
+function arrayItemByteLength(field) {
+    if (field.type !== 'array' || !field.itemType) {
+        throw new SchemaError(`'${field.key}' no es un campo array válido.`);
+    }
+    return scalarByteLength(field.itemType, field.itemLength, `Campo array '${field.key}'`);
+}
+/** Tamaño mínimo real requerido por campos, firma y rangos de checksum. */
+function schemaRequiredSize(schema) {
+    let required = schema.minSize ?? 0;
+    for (const field of schema.fields) {
+        required = Math.max(required, field.offset + fieldByteLength(field));
+        if (field.range)
+            required = Math.max(required, field.range[1]);
+    }
+    if (schema.magic)
+        required = Math.max(required, schema.magic.offset + schema.magic.bytes.length);
+    return required;
+}
+/**
+ * Valida JSON no confiable antes de registrarlo o aplicarlo a un archivo.
+ * Evita offsets fraccionarios, tipos inexistentes, rangos fuera de archivo,
+ * checksums incompatibles y schemas capaces de provocar asignaciones absurdas.
+ */
+function validateSchemaDefinition(candidate, bufferSize) {
+    if (!isRecord(candidate))
+        throw new SchemaError('El schema debe ser un objeto JSON.');
+    if (typeof candidate.id !== 'string' || candidate.id.trim().length === 0) {
+        throw new SchemaError("Se requiere un 'id' no vacío.");
+    }
+    if (candidate.id.length > 120)
+        throw new SchemaError("El 'id' no puede superar 120 caracteres.");
+    if (candidate.name !== undefined && (typeof candidate.name !== 'string' || candidate.name.length > 160)) {
+        throw new SchemaError("'name' debe ser texto de hasta 160 caracteres.");
+    }
+    if (candidate.version !== undefined && (typeof candidate.version !== 'string' || candidate.version.length > 40)) {
+        throw new SchemaError("'version' debe ser texto de hasta 40 caracteres.");
+    }
+    if (candidate.endianness !== 'little' && candidate.endianness !== 'big') {
+        throw new SchemaError("'endianness' debe ser 'little' o 'big'.");
+    }
+    if (!Array.isArray(candidate.fields) || candidate.fields.length === 0) {
+        throw new SchemaError(`Schema '${candidate.id}' sin campos.`);
+    }
+    if (candidate.fields.length > MAX_SCHEMA_FIELDS) {
+        throw new SchemaError(`Schema '${candidate.id}' supera ${MAX_SCHEMA_FIELDS} campos.`);
+    }
+    if (candidate.minSize !== undefined)
+        assertNonNegativeInteger(candidate.minSize, "'minSize'");
+    const schema = candidate;
+    const seen = new Set();
+    let required = 0;
+    if (schema.magic !== undefined) {
+        if (!isRecord(schema.magic))
+            throw new SchemaError("'magic' debe ser un objeto.");
+        assertNonNegativeInteger(schema.magic.offset, "'magic.offset'");
+        if (schema.magic.offset > MAX_MAGIC_OFFSET) {
+            throw new SchemaError(`'magic.offset' no puede superar ${MAX_MAGIC_OFFSET} bytes.`);
+        }
+        if (!Array.isArray(schema.magic.bytes) || schema.magic.bytes.length === 0) {
+            throw new SchemaError("'magic.bytes' debe contener al menos un byte.");
+        }
+        if (schema.magic.bytes.length > MAX_MAGIC_BYTES) {
+            throw new SchemaError(`'magic.bytes' no puede superar ${MAX_MAGIC_BYTES} bytes.`);
+        }
+        for (const byte of schema.magic.bytes) {
+            if (!Number.isInteger(byte) || byte < 0 || byte > 255) {
+                throw new SchemaError("'magic.bytes' solo admite enteros entre 0 y 255.");
+            }
+        }
+        required = Math.max(required, schema.magic.offset + schema.magic.bytes.length);
+    }
+    for (const rawField of schema.fields) {
+        if (!isRecord(rawField))
+            throw new SchemaError('Cada campo debe ser un objeto.');
+        const field = rawField;
+        if (typeof field.key !== 'string' || field.key.trim().length === 0) {
+            throw new SchemaError('Cada campo requiere una clave no vacía.');
+        }
+        if (field.key.length > 120)
+            throw new SchemaError(`Campo '${field.key}': clave demasiado larga.`);
+        if (seen.has(field.key))
+            throw new SchemaError(`Clave duplicada '${field.key}'.`);
+        seen.add(field.key);
+        if (field.label !== undefined && (typeof field.label !== 'string' || field.label.length > 160)) {
+            throw new SchemaError(`Campo '${field.key}': 'label' debe ser texto de hasta 160 caracteres.`);
+        }
+        assertNonNegativeInteger(field.offset, `Campo '${field.key}': 'offset'`);
+        if (!FIELD_TYPES.has(field.type)) {
+            throw new SchemaError(`Campo '${field.key}': tipo desconocido '${String(field.type)}'.`);
+        }
+        if (field.endianness !== undefined && field.endianness !== 'little' && field.endianness !== 'big') {
+            throw new SchemaError(`Campo '${field.key}': endianness inválido.`);
+        }
+        if (field.encoding !== undefined && (typeof field.encoding !== 'string' || field.encoding.toLowerCase() !== 'utf-8')) {
+            throw new SchemaError(`Campo '${field.key}': solo se admite encoding 'utf-8'.`);
+        }
+        if (field.encoding !== undefined && field.type !== 'string' && !(field.type === 'array' && field.itemType === 'string')) {
+            throw new SchemaError(`Campo '${field.key}': 'encoding' solo aplica a strings.`);
+        }
+        if (field.readonly !== undefined && typeof field.readonly !== 'boolean') {
+            throw new SchemaError(`Campo '${field.key}': 'readonly' debe ser booleano.`);
+        }
+        if (field.type === 'array') {
+            if (!field.itemType || !SCALAR_TYPES.has(field.itemType)) {
+                throw new SchemaError(`Campo array '${field.key}': 'itemType' inválido.`);
+            }
+            assertPositiveInteger(field.count, `Campo array '${field.key}': 'count'`);
+            if (field.count > MAX_ARRAY_ITEMS) {
+                throw new SchemaError(`Campo array '${field.key}': 'count' excede ${MAX_ARRAY_ITEMS}.`);
+            }
+            if (field.itemType === 'string' || field.itemType === 'bytes') {
+                assertPositiveInteger(field.itemLength, `Campo array '${field.key}': 'itemLength'`);
+            }
+            else if (field.itemLength !== undefined) {
+                throw new SchemaError(`Campo array '${field.key}': 'itemLength' solo aplica a string/bytes.`);
+            }
+        }
+        else {
+            if ((field.type === 'string' || field.type === 'bytes')) {
+                assertPositiveInteger(field.length, `Campo '${field.key}': 'length'`);
+            }
+            else if (field.length !== undefined) {
+                throw new SchemaError(`Campo '${field.key}': 'length' solo aplica a string/bytes.`);
+            }
+            if (field.itemType !== undefined || field.itemLength !== undefined || field.count !== undefined) {
+                throw new SchemaError(`Campo '${field.key}': propiedades de array en un tipo no-array.`);
+            }
+        }
+        const len = fieldByteLength(field);
+        const fieldEnd = field.offset + len;
+        if (!Number.isSafeInteger(fieldEnd)) {
+            throw new SchemaError(`Campo '${field.key}': offset/tamaño fuera de rango seguro.`);
+        }
+        required = Math.max(required, fieldEnd);
+        if (field.computed !== undefined) {
+            if (!COMPUTED_KINDS.has(field.computed)) {
+                throw new SchemaError(`Campo '${field.key}': checksum desconocido '${String(field.computed)}'.`);
+            }
+            if (field.readonly) {
+                throw new SchemaError(`Campo '${field.key}': un checksum no debe marcarse readonly; Validator necesita escribirlo.`);
+            }
+            if (!Array.isArray(field.range) || field.range.length !== 2) {
+                throw new SchemaError(`Campo computado '${field.key}' sin rango [inicio, fin).`);
+            }
+            const [start, end] = field.range;
+            assertNonNegativeInteger(start, `Campo '${field.key}': inicio de range`);
+            assertNonNegativeInteger(end, `Campo '${field.key}': fin de range`);
+            if (start >= end)
+                throw new SchemaError(`Campo '${field.key}': range debe cumplir inicio < fin.`);
+            if (start < fieldEnd && end > field.offset) {
+                throw new SchemaError(`Campo '${field.key}': su range no puede incluir el propio checksum.`);
+            }
+            if (field.computed === 'crc32' && field.type !== 'uint32') {
+                throw new SchemaError(`Campo '${field.key}': crc32 requiere type 'uint32'.`);
+            }
+            if (field.computed === 'sha-256' && !(field.type === 'bytes' && field.length === 32)) {
+                throw new SchemaError(`Campo '${field.key}': sha-256 requiere type 'bytes' y length 32.`);
+            }
+            required = Math.max(required, end);
+        }
+        else if (field.range !== undefined) {
+            throw new SchemaError(`Campo '${field.key}': 'range' solo es válido con 'computed'.`);
+        }
+    }
+    if (schema.minSize !== undefined && schema.minSize < required) {
+        throw new SchemaError(`'minSize' (${schema.minSize}) es menor que el tamaño realmente requerido (${required}).`);
+    }
+    if (bufferSize !== undefined) {
+        assertNonNegativeInteger(bufferSize, 'Tamaño de buffer');
+        if (bufferSize < required) {
+            throw new SchemaError(`Buffer de ${bufferSize} bytes menor que los ${required} requeridos por '${schema.id}'.`);
+        }
+    }
+}
+class SchemaError extends Error {
+    constructor(message) {
+        super(`[SchemaError] ${message}`);
+        this.name = 'SchemaError';
+    }
+}
+class OffsetError extends Error {
+    key;
+    offset;
+    length;
+    bufferSize;
+    constructor(key, offset, length, bufferSize) {
+        super(`[OffsetError] Campo '${key}': acceso a bytes [${offset}, ${offset + length}) ` +
+            `fuera de los límites del buffer (${bufferSize} bytes).`);
+        this.key = key;
+        this.offset = offset;
+        this.length = length;
+        this.bufferSize = bufferSize;
+        this.name = 'OffsetError';
+    }
+}
+class ChecksumError extends Error {
+    key;
+    expected;
+    actual;
+    constructor(key, expected, actual) {
+        super(`[ChecksumError] Campo '${key}': esperado ${expected}, calculado ${actual}.`);
+        this.key = key;
+        this.expected = expected;
+        this.actual = actual;
+        this.name = 'ChecksumError';
+    }
+}
+/* --- src/core/engine/BinaryEngine.ts --- */
+/**
+ * core/engine/BinaryEngine.ts
+ * Único componente del sistema autorizado a tocar bytes.
+ * Lectura/escritura tipada dirigida por schema. Cero conocimiento de UI.
+ *
+ * Invariantes:
+ *  - Todo acceso pasa por assertBounds(): imposible leer/escribir fuera del buffer.
+ *  - El buffer interno es una copia privada: el ArrayBuffer original nunca muta.
+ *  - export() devuelve una copia: el estado interno no puede corromperse desde fuera.
+ */
+class BinaryEngine {
+    buffer;
+    view;
+    bytes;
+    schema;
+    fieldIndex;
+    dirty = false;
+    constructor(buffer, schema, copyBuffer) {
+        // create() copia buffers externos; fromBlob() puede tomar propiedad del buffer recién creado.
+        this.buffer = copyBuffer ? buffer.slice(0) : buffer;
+        this.view = new DataView(this.buffer);
+        this.bytes = new Uint8Array(this.buffer);
+        this.schema = schema;
+        this.fieldIndex = new Map(schema.fields.map(f => [f.key, f]));
+    }
+    /* ── Fábricas ─────────────────────────────────────────────────── */
+    static create(buffer, schema) {
+        BinaryEngine.assertSchemaFitsBuffer(schema, buffer.byteLength);
+        return new BinaryEngine(buffer, schema, true);
+    }
+    /** Carga desde Blob materializando solo lo necesario. Para archivos donde el
+     *  schema cubre una región acotada, usar sliceEnd para no cargar todo en RAM. */
+    static async fromBlob(blob, schema, sliceEnd) {
+        const end = sliceEnd ?? blob.size;
+        const buffer = await blob.slice(0, end).arrayBuffer();
+        BinaryEngine.assertSchemaFitsBuffer(schema, buffer.byteLength);
+        return new BinaryEngine(buffer, schema, false);
+    }
+    static assertSchemaFitsBuffer(schema, bufferSize) {
+        validateSchemaDefinition(schema);
+        if (schema.minSize !== undefined && bufferSize < schema.minSize) {
+            throw new SchemaError(`Buffer de ${bufferSize} bytes menor que el mínimo de ${schema.minSize} requerido por '${schema.id}'.`);
+        }
+        for (const field of schema.fields) {
+            const length = fieldByteLength(field);
+            if (field.offset + length > bufferSize) {
+                throw new OffsetError(field.key, field.offset, length, bufferSize);
+            }
+            if (field.range && field.range[1] > bufferSize) {
+                throw new OffsetError(`${field.key}:range`, field.range[0], field.range[1] - field.range[0], bufferSize);
+            }
+        }
+        if (schema.magic && schema.magic.offset + schema.magic.bytes.length > bufferSize) {
+            throw new OffsetError('<magic>', schema.magic.offset, schema.magic.bytes.length, bufferSize);
+        }
+        // Fuerza el cálculo para detectar cualquier overflow futuro en la definición.
+        void schemaRequiredSize(schema);
+    }
+    /* ── Guardas de acceso ────────────────────────────────────────── */
+    assertBounds(field) {
+        const len = fieldByteLength(field);
+        if (field.offset < 0 || field.offset + len > this.buffer.byteLength) {
+            throw new OffsetError(field.key, field.offset, len, this.buffer.byteLength);
+        }
+        return len;
+    }
+    resolveField(key) {
+        const field = this.fieldIndex.get(key);
+        if (!field) {
+            throw new SchemaError(`Campo '${key}' no existe en schema '${this.schema.id}'.`);
+        }
+        return field;
+    }
+    isLittle(offset, endianness) {
+        void offset;
+        return (endianness ?? this.schema.endianness) === 'little';
+    }
+    /* ── Primitivas de lectura/escritura reutilizables (escalar + array) ── */
+    readScalarAt(offset, type, length, le, encoding) {
+        switch (type) {
+            case 'uint8': return this.view.getUint8(offset);
+            case 'int8': return this.view.getInt8(offset);
+            case 'uint16': return this.view.getUint16(offset, le);
+            case 'int16': return this.view.getInt16(offset, le);
+            case 'uint32': return this.view.getUint32(offset, le);
+            case 'int32': return this.view.getInt32(offset, le);
+            case 'uint64': return this.view.getBigUint64(offset, le);
+            case 'int64': return this.view.getBigInt64(offset, le);
+            case 'float32': return this.view.getFloat32(offset, le);
+            case 'float64': return this.view.getFloat64(offset, le);
+            case 'bytes':
+                return this.bytes.slice(offset, offset + length);
+            case 'string': {
+                const raw = this.bytes.subarray(offset, offset + length);
+                const decoded = new TextDecoder(encoding ?? 'utf-8', { fatal: false }).decode(raw);
+                const nul = decoded.indexOf('\0');
+                return nul === -1 ? decoded : decoded.slice(0, nul);
+            }
+        }
+    }
+    assertScalarValue(type, length, value, keyForError) {
+        const numeric = (min, max, integer = true) => {
+            if (typeof value !== 'number' || !Number.isFinite(value) || (integer && !Number.isInteger(value))) {
+                throw new SchemaError(`Campo '${keyForError}': valor numérico inválido (${String(value)}).`);
+            }
+            if (value < min || value > max) {
+                throw new SchemaError(`Campo '${keyForError}': valor ${value} fuera de rango [${min}, ${max}].`);
+            }
+            return value;
+        };
+        switch (type) {
+            case 'uint8':
+                numeric(0, 0xff);
+                return;
+            case 'int8':
+                numeric(-0x80, 0x7f);
+                return;
+            case 'uint16':
+                numeric(0, 0xffff);
+                return;
+            case 'int16':
+                numeric(-0x8000, 0x7fff);
+                return;
+            case 'uint32':
+                numeric(0, 0xffffffff);
+                return;
+            case 'int32':
+                numeric(-0x80000000, 0x7fffffff);
+                return;
+            case 'float32':
+                numeric(-3.4028234663852886e38, 3.4028234663852886e38, false);
+                return;
+            case 'float64':
+                numeric(-Number.MAX_VALUE, Number.MAX_VALUE, false);
+                return;
+            case 'uint64': {
+                const v = this.asBigInt(keyForError, value);
+                if (v < 0n || v > 0xffffffffffffffffn) {
+                    throw new SchemaError(`Campo '${keyForError}': bigint fuera de rango uint64.`);
+                }
+                return;
+            }
+            case 'int64': {
+                const v = this.asBigInt(keyForError, value);
+                if (v < -0x8000000000000000n || v > 0x7fffffffffffffffn) {
+                    throw new SchemaError(`Campo '${keyForError}': bigint fuera de rango int64.`);
+                }
+                return;
+            }
+            case 'bytes': {
+                if (!(value instanceof Uint8Array) || value.byteLength !== length) {
+                    throw new SchemaError(`Campo '${keyForError}': se esperaba Uint8Array de ${length} bytes.`);
+                }
+                return;
+            }
+            case 'string': {
+                if (typeof value !== 'string') {
+                    throw new SchemaError(`Campo '${keyForError}': se esperaba string.`);
+                }
+                const encoded = new TextEncoder().encode(value);
+                if (encoded.byteLength > length) {
+                    throw new SchemaError(`Campo '${keyForError}': string de ${encoded.byteLength} bytes excede los ${length} disponibles.`);
+                }
+                return;
+            }
+        }
+    }
+    writeScalarAt(offset, type, length, le, value, keyForError) {
+        switch (type) {
+            case 'uint8':
+                this.view.setUint8(offset, value);
+                break;
+            case 'int8':
+                this.view.setInt8(offset, value);
+                break;
+            case 'uint16':
+                this.view.setUint16(offset, value, le);
+                break;
+            case 'int16':
+                this.view.setInt16(offset, value, le);
+                break;
+            case 'uint32':
+                this.view.setUint32(offset, value, le);
+                break;
+            case 'int32':
+                this.view.setInt32(offset, value, le);
+                break;
+            case 'uint64':
+                this.view.setBigUint64(offset, this.asBigInt(keyForError, value), le);
+                break;
+            case 'int64':
+                this.view.setBigInt64(offset, this.asBigInt(keyForError, value), le);
+                break;
+            case 'float32':
+                this.view.setFloat32(offset, value, le);
+                break;
+            case 'float64':
+                this.view.setFloat64(offset, value, le);
+                break;
+            case 'bytes':
+                this.bytes.set(value, offset);
+                break;
+            case 'string': {
+                const encoded = new TextEncoder().encode(value);
+                this.bytes.fill(0, offset, offset + length);
+                this.bytes.set(encoded, offset);
+                break;
+            }
+        }
+    }
+    /* ── Lectura ──────────────────────────────────────────────────── */
+    readField(key) {
+        const field = this.resolveField(key);
+        const len = this.assertBounds(field);
+        const le = this.isLittle(field.offset, field.endianness);
+        const { offset } = field;
+        try {
+            if (field.type === 'array') {
+                const itemType = field.itemType;
+                const itemSize = arrayItemByteLength(field);
+                const count = field.count;
+                const out = [];
+                for (let i = 0; i < count; i++) {
+                    out.push(this.readScalarAt(offset + i * itemSize, itemType, field.itemLength, le, field.encoding));
+                }
+                return out;
+            }
+            return this.readScalarAt(offset, field.type, field.length, le, field.encoding);
+        }
+        catch (err) {
+            if (err instanceof OffsetError || err instanceof SchemaError)
+                throw err;
+            throw new OffsetError(field.key, offset, len, this.buffer.byteLength);
+        }
+    }
+    readAll() {
+        const out = {};
+        for (const field of this.schema.fields) {
+            out[field.key] = this.readField(field.key);
+        }
+        return out;
+    }
+    /** Lectura cruda de un rango arbitrario (para el Validator y el diff). */
+    readRange(start, end) {
+        if (start < 0 || end > this.buffer.byteLength || start >= end) {
+            throw new OffsetError('<range>', start, end - start, this.buffer.byteLength);
+        }
+        return this.bytes.subarray(start, end);
+    }
+    /* ── Escritura ────────────────────────────────────────────────── */
+    writeField(key, value) {
+        const field = this.resolveField(key);
+        if (field.readonly) {
+            throw new SchemaError(`Campo '${key}' es de solo lectura.`);
+        }
+        const len = this.assertBounds(field);
+        const le = this.isLittle(field.offset, field.endianness);
+        const { offset } = field;
+        try {
+            if (field.type === 'array') {
+                const itemType = field.itemType;
+                const itemSize = arrayItemByteLength(field);
+                const count = field.count;
+                if (!Array.isArray(value) || value.length !== count) {
+                    throw new SchemaError(`Campo array '${key}': se esperaban ${count} elementos, recibidos ${Array.isArray(value) ? value.length : 'no-array'}.`);
+                }
+                // Validación completa antes de tocar un solo byte: escritura atómica.
+                for (let i = 0; i < count; i++) {
+                    this.assertScalarValue(itemType, field.itemLength, value[i], `${key}[${i}]`);
+                }
+                for (let i = 0; i < count; i++) {
+                    this.writeScalarAt(offset + i * itemSize, itemType, field.itemLength, le, value[i], `${key}[${i}]`);
+                }
+            }
+            else {
+                this.assertScalarValue(field.type, field.length, value, key);
+                this.writeScalarAt(offset, field.type, field.length, le, value, key);
+            }
+            this.dirty = true;
+        }
+        catch (err) {
+            if (err instanceof OffsetError || err instanceof SchemaError)
+                throw err;
+            throw new OffsetError(key, offset, len, this.buffer.byteLength);
+        }
+    }
+    asBigInt(key, v) {
+        if (typeof v === 'bigint')
+            return v;
+        if (typeof v === 'number' && Number.isSafeInteger(v))
+            return BigInt(v);
+        throw new SchemaError(`Campo '${key}': se esperaba bigint o entero seguro.`);
+    }
+    /* ── Export ───────────────────────────────────────────────────── */
+    get isDirty() { return this.dirty; }
+    get byteLength() { return this.buffer.byteLength; }
+    get schemaId() { return this.schema.id; }
+    get schemaRef() { return this.schema; }
+    /** Copia del buffer actual. El estado interno queda protegido. */
+    export() {
+        return this.buffer.slice(0);
+    }
+    exportBlob(mime = 'application/octet-stream') {
+        return new Blob([this.export()], { type: mime });
+    }
+}
+/* --- src/services/Validator.ts --- */
+/**
+ * services/Validator.ts
+ * Integridad y auditoría. Recalcula los campos marcados como `computed`
+ * en el schema y los repara automáticamente antes de cada export.
+ *
+ * CRC32: implementación propia (tabla precalculada, polinomio IEEE 802.3).
+ * SHA-256: crypto.subtle nativo.
+ * MD5: excluido deliberadamente — no existe en Web Crypto API por obsoleto.
+ *      Si un formato legacy lo exige, se inyecta como HashProvider de plugin.
+ */
+/* ── CRC32 ──────────────────────────────────────────────────────── */
+const CRC_TABLE = (() => {
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+            c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        }
+        table[i] = c >>> 0;
+    }
+    return table;
+})();
+/** CRC32 de un bloque. Para streaming por chunks, encadenar con `seed`. */
+function crc32(data, seed = 0xffffffff) {
+    let crc = seed;
+    for (let i = 0; i < data.length; i++) {
+        const byte = data[i];
+        const tableEntry = CRC_TABLE[(crc ^ byte) & 0xff];
+        crc = tableEntry ^ (crc >>> 8);
+    }
+    return crc >>> 0;
+}
+function crc32Final(crc) {
+    return (crc ^ 0xffffffff) >>> 0;
+}
+/** Conveniencia: CRC32 completo de un rango en una pasada. */
+function crc32Of(data) {
+    return crc32Final(crc32(data));
+}
+/* ── SHA-256 ────────────────────────────────────────────────────── */
+async function sha256Of(data) {
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return new Uint8Array(digest);
+}
+const providers = new Map();
+function registerHashProvider(kind, fn) {
+    providers.set(kind, fn);
+}
+async function compute(kind, data) {
+    switch (kind) {
+        case 'crc32': return crc32Of(data);
+        case 'sha-256': return sha256Of(data);
+        default: {
+            const custom = providers.get(kind);
+            if (!custom)
+                throw new SchemaError(`HashProvider desconocido: '${kind}'.`);
+            return custom(data);
+        }
+    }
+}
+class Validator {
+    /** Verifica todos los campos computados sin modificar el buffer. */
+    static async verify(engine) {
+        const reports = [];
+        for (const field of engine.schemaRef.fields) {
+            if (!field.computed || !field.range)
+                continue;
+            const [start, end] = field.range;
+            const data = engine.readRange(start, end);
+            const computed = await compute(field.computed, data);
+            const stored = engine.readField(field.key);
+            const actual = Validator.hex(computed);
+            const expected = Validator.hex(stored);
+            reports.push({
+                key: field.key,
+                kind: field.computed,
+                valid: actual === expected,
+                expected,
+                actual,
+            });
+        }
+        return reports;
+    }
+    /** Recalcula y escribe todos los checksums. Llamar SIEMPRE antes de export(). */
+    static async repair(engine) {
+        for (const field of engine.schemaRef.fields) {
+            if (!field.computed || !field.range)
+                continue;
+            const [start, end] = field.range;
+            const data = engine.readRange(start, end);
+            const computed = await compute(field.computed, data);
+            if (typeof computed === 'number') {
+                engine.writeField(field.key, computed);
+            }
+            else {
+                engine.writeField(field.key, computed);
+            }
+        }
+    }
+    /** Verifica y lanza ChecksumError si algo no cuadra (modo estricto). */
+    static async assertValid(engine) {
+        const reports = await Validator.verify(engine);
+        const bad = reports.find(r => !r.valid);
+        if (bad)
+            throw new ChecksumError(bad.key, bad.expected, bad.actual);
+    }
+    static hex(v) {
+        if (typeof v === 'number')
+            return v.toString(16).padStart(8, '0');
+        if (typeof v === 'bigint')
+            return v.toString(16).padStart(16, '0');
+        if (v instanceof Uint8Array) {
+            return Array.from(v, b => b.toString(16).padStart(2, '0')).join('');
+        }
+        return String(v);
+    }
+}
+class WorkerBridge {
+    worker;
+    pending = new Map();
+    nextId = 1;
+    /**
+     * Recibe la instancia ya creada. El bootstrap puede usar una Blob URL embebida,
+     * lo que mantiene el worker disponible tanto en GitHub Pages como en file://.
+     */
+    constructor(worker) {
+        this.worker = worker;
+        this.worker.onmessage = (ev) => this.route(ev.data);
+        this.worker.onerror = (ev) => {
+            const err = new Error(`[WorkerBridge] ${ev.message}`);
+            for (const p of this.pending.values())
+                p.reject(err);
+            this.pending.clear();
+        };
+    }
+    route(msg) {
+        const p = this.pending.get(msg.id);
+        if (!p)
+            return;
+        if (msg.progress !== undefined && msg.ok === undefined) {
+            p.onProgress?.(msg.progress);
+            return;
+        }
+        this.pending.delete(msg.id);
+        if (msg.ok)
+            p.resolve(msg.result);
+        else
+            p.reject(new Error(msg.error ?? 'Error desconocido en worker.'));
+    }
+    call(payload, onProgress) {
+        const id = this.nextId++;
+        return new Promise((resolve, reject) => {
+            this.pending.set(id, { resolve: resolve, reject, onProgress });
+            try {
+                this.worker.postMessage({ id, ...payload });
+            }
+            catch (err) {
+                this.pending.delete(id);
+                reject(err instanceof Error ? err : new Error(String(err)));
+            }
+        });
+    }
+    crc32(blob, range, onProgress) {
+        return this.call({ op: 'crc32', blob, start: range?.[0], end: range?.[1] }, onProgress);
+    }
+    sha256(blob, range, onProgress) {
+        return this.call({ op: 'sha256', blob, start: range?.[0], end: range?.[1] }, onProgress);
+    }
+    scanMagic(blob, magic, limit, onProgress) {
+        return this.call({ op: 'scan-magic', blob, magic, limit }, onProgress);
+    }
+    dispose() {
+        this.worker.terminate();
+        const err = new Error('[WorkerBridge] Worker finalizado antes de completar la operación.');
+        for (const pending of this.pending.values())
+            pending.reject(err);
+        this.pending.clear();
+    }
+}
+/* ── Registro ───────────────────────────────────────────────────── */
+class PluginRegistry {
+    plugins = new Map();
+    /** Bytes de cabecera que se materializan para detect(). */
+    headerWindow = 64;
+    register(plugin) {
+        validateSchemaDefinition(plugin.schema);
+        if (this.plugins.has(plugin.id)) {
+            throw new Error(`[PluginRegistry] Plugin duplicado: '${plugin.id}'.`);
+        }
+        if (plugin.id !== plugin.schema.id) {
+            throw new Error(`[PluginRegistry] plugin.id ('${plugin.id}') != schema.id ('${plugin.schema.id}').`);
+        }
+        this.plugins.set(plugin.id, plugin);
+    }
+    /** Atajo: registrar un formato definido únicamente por su schema JSON.
+     *  La firma puede venir como argumento o declarada en `schema.magic`. */
+    registerSchemaOnly(schema, magicArg) {
+        const magic = magicArg ?? schema.magic;
+        this.register({
+            id: schema.id,
+            displayName: schema.name ?? schema.id,
+            schema,
+            detect(header, fileSize) {
+                if (schema.minSize !== undefined && fileSize < schema.minSize)
+                    return false;
+                if (!magic)
+                    return false; // sin firma: solo selección manual
+                try {
+                    return magic.bytes.every((b, i) => header.getUint8(magic.offset + i) === b);
+                }
+                catch {
+                    return false;
+                }
+            },
+        });
+    }
+    get(id) {
+        return this.plugins.get(id);
+    }
+    /** Vacía el registro. Uso previsto: aislamiento entre tests. */
+    clear() {
+        this.plugins.clear();
+    }
+    list() {
+        return [...this.plugins.values()];
+    }
+    /** Detección automática: lee solo la cabecera realmente necesaria. */
+    async resolve(blob) {
+        const requiredHeader = Math.max(this.headerWindow, ...[...this.plugins.values()].map(p => p.schema.magic ? p.schema.magic.offset + p.schema.magic.bytes.length : 0));
+        const headerBuf = await blob
+            .slice(0, Math.min(requiredHeader, blob.size))
+            .arrayBuffer();
+        const header = new DataView(headerBuf);
+        for (const plugin of this.plugins.values()) {
+            try {
+                if (plugin.detect(header, blob.size))
+                    return plugin;
+            }
+            catch {
+                // Un detect() defectuoso no debe tumbar la detección global.
+                continue;
+            }
+        }
+        return null;
+    }
+}
+/** Instancia global de la aplicación. */
+const registry = new PluginRegistry();
+class Store {
+    state;
+    listeners = new Set();
+    constructor(initial) {
+        this.state = Object.freeze({ ...initial });
+    }
+    getState() {
+        return this.state;
+    }
+    setState(patch) {
+        const prev = this.state;
+        this.state = Object.freeze({ ...prev, ...patch });
+        for (const fn of this.listeners) {
+            try {
+                fn(this.state, prev);
+            }
+            catch (err) {
+                console.error('[Store] listener error:', err);
+            }
+        }
+    }
+    subscribe(fn) {
+        this.listeners.add(fn);
+        return () => this.listeners.delete(fn);
+    }
+    /** Suscripción con selector: solo notifica si el valor derivado cambia. */
+    select(selector, fn) {
+        let last = selector(this.state);
+        fn(last);
+        return this.subscribe(state => {
+            const next = selector(state);
+            if (!Object.is(next, last)) {
+                last = next;
+                fn(next);
+            }
+        });
+    }
+}
+const initialState = {
+    status: 'idle',
+    fileName: null,
+    fileSize: 0,
+    pluginId: null,
+    fields: {},
+    validation: [],
+    dirty: false,
+    error: null,
+    notice: null,
+    bytesPreview: [],
+    availablePlugins: [],
+    fileCrc32: null,
+    workerProgress: 0,
+    canUndo: false,
+    canRedo: false,
+    compareFileName: null,
+    compareDiffs: null,
+    compareByteDiffOffsets: null,
+    compareError: null,
+};
+const appStore = new Store(initialState);
+/* ── Estado interno (no observable) ─────────────────────────────── */
+let engine = null;
+let activePlugin = null;
+let currentFile = null;
+let bridge = null;
+/** Historial de snapshots acotado por pasos y por memoria. */
+const MAX_HISTORY = 50;
+const MAX_HISTORY_BYTES = 96 * 1024 * 1024;
+const MAX_EDITABLE_FILE_SIZE = 32 * 1024 * 1024;
+let editHistory = [];
+let historyIndex = -1;
+let historyBytes = 0;
+/** Evita que cargas y hashes antiguos sobrescriban operaciones más recientes. */
+let loadGeneration = 0;
+let snapshotGeneration = 0;
+let crcGeneration = 0;
+let crcTimer = null;
+/** Inyección del worker desde el bootstrap de la UI (en tests no hay Worker). */
+function attachWorker(workerBridge) {
+    bridge?.dispose();
+    bridge = workerBridge;
+}
+const PREVIEW_BYTES = 256;
+function buffersEqual(a, b) {
+    if (a.byteLength !== b.byteLength)
+        return false;
+    const av = new Uint8Array(a);
+    const bv = new Uint8Array(b);
+    for (let i = 0; i < av.length; i++)
+        if (av[i] !== bv[i])
+            return false;
+    return true;
+}
+function resetHistory() {
+    editHistory = engine ? [engine.export()] : [];
+    historyIndex = editHistory.length - 1;
+    historyBytes = editHistory.reduce((sum, item) => sum + item.byteLength, 0);
+}
+/** Añade un snapshot solo si hay cambios y conserva siempre original + actual. */
+function pushHistory() {
+    if (!engine)
+        return false;
+    const snapshot = engine.export();
+    const current = editHistory[historyIndex];
+    if (current && buffersEqual(current, snapshot))
+        return false;
+    const discarded = editHistory.slice(historyIndex + 1);
+    historyBytes -= discarded.reduce((sum, item) => sum + item.byteLength, 0);
+    editHistory = editHistory.slice(0, historyIndex + 1);
+    editHistory.push(snapshot);
+    historyBytes += snapshot.byteLength;
+    historyIndex = editHistory.length - 1;
+    while ((editHistory.length > MAX_HISTORY || historyBytes > MAX_HISTORY_BYTES) && editHistory.length > 2) {
+        const [removed] = editHistory.splice(1, 1);
+        if (removed)
+            historyBytes -= removed.byteLength;
+        historyIndex--;
+    }
+    return true;
+}
+async function refreshSnapshot() {
+    if (!engine)
+        return;
+    const generation = ++snapshotGeneration;
+    const activeEngine = engine;
+    const fields = activeEngine.readAll();
+    const validation = await Validator.verify(activeEngine);
+    if (engine !== activeEngine || generation !== snapshotGeneration)
+        return;
+    const end = Math.min(PREVIEW_BYTES, activeEngine.byteLength);
+    appStore.setState({
+        fields,
+        validation,
+        dirty: historyIndex > 0,
+        bytesPreview: Array.from(activeEngine.readRange(0, end)),
+        canUndo: historyIndex > 0,
+        canRedo: historyIndex < editHistory.length - 1,
+    });
+}
+function refreshPlugins() {
+    appStore.setState({
+        availablePlugins: registry.list().map(p => ({ id: p.id, name: p.displayName })),
+    });
+}
+function fail(err) {
+    appStore.setState({
+        status: 'error',
+        error: err instanceof Error ? err.message : String(err),
+        notice: null,
+    });
+}
+/** CRC32 del contenido actualmente editable. Se agrupa para evitar carreras. */
+function scheduleFileCrc(file, delay = 120) {
+    const generation = ++crcGeneration;
+    if (crcTimer)
+        clearTimeout(crcTimer);
+    appStore.setState({ fileCrc32: null, workerProgress: 0 });
+    if (!bridge)
+        return;
+    crcTimer = setTimeout(() => {
+        bridge
+            .crc32(file, undefined, progress => {
+            if (generation === crcGeneration)
+                appStore.setState({ workerProgress: progress });
+        })
+            .then(crc => {
+            if (generation !== crcGeneration)
+                return;
+            appStore.setState({
+                fileCrc32: crc.toString(16).padStart(8, '0'),
+                workerProgress: 1,
+            });
+        })
+            .catch(() => {
+            if (generation === crcGeneration)
+                appStore.setState({ fileCrc32: null, workerProgress: 0 });
+        });
+    }, delay);
+}
+function scheduleEngineCrc(delay = 120) {
+    if (engine)
+        scheduleFileCrc(engine.exportBlob(), delay);
+}
+async function mountEngine(file, plugin, generation) {
+    const nextEngine = await BinaryEngine.fromBlob(file, plugin.schema);
+    await plugin.afterLoad?.(nextEngine);
+    if (generation !== loadGeneration)
+        return;
+    engine = nextEngine;
+    activePlugin = plugin;
+    currentFile = file;
+    resetHistory();
+    await refreshSnapshot();
+    if (generation !== loadGeneration)
+        return;
+    appStore.setState({
+        status: 'ready',
+        pluginId: plugin.id,
+        error: null,
+        notice: `Archivo cargado con el formato “${plugin.displayName}”.`,
+        compareFileName: null,
+        compareDiffs: null,
+        compareByteDiffOffsets: null,
+        compareError: null,
+    });
+    scheduleEngineCrc(0);
+}
+/** Compara dos valores de campo (incluye arrays) para el diff. */
+function valuesEqual(a, b) {
+    if (Array.isArray(a) && Array.isArray(b)) {
+        if (a.length !== b.length)
+            return false;
+        return a.every((v, i) => valuesEqual(v, b[i]));
+    }
+    if (a instanceof Uint8Array && b instanceof Uint8Array) {
+        return a.length === b.length && a.every((v, i) => v === b[i]);
+    }
+    return a === b;
+}
+/* ── Acciones (única API que la UI puede invocar) ───────────────── */
+const actions = {
+    init() {
+        refreshPlugins();
+    },
+    async loadFile(file) {
+        const generation = ++loadGeneration;
+        if (file.size > MAX_EDITABLE_FILE_SIZE) {
+            engine = null;
+            activePlugin = null;
+            currentFile = null;
+            resetHistory();
+            fail(new Error(`El archivo ocupa ${file.size} bytes y supera el límite seguro de ${MAX_EDITABLE_FILE_SIZE} bytes. ` +
+                'BinForge mantiene el archivo y el historial en memoria para garantizar una exportación íntegra.'));
+            appStore.setState({
+                fileName: file.name,
+                fileSize: file.size,
+                pluginId: null,
+                fields: {},
+                validation: [],
+                bytesPreview: [],
+                dirty: false,
+                canUndo: false,
+                canRedo: false,
+                fileCrc32: null,
+                workerProgress: 0,
+                compareFileName: null,
+                compareDiffs: null,
+                compareByteDiffOffsets: null,
+                compareError: null,
+            });
+            return;
+        }
+        appStore.setState({
+            status: 'loading',
+            error: null,
+            notice: null,
+            fileName: file.name,
+            fileSize: file.size,
+            fileCrc32: null,
+            workerProgress: 0,
+            pluginId: null,
+            fields: {},
+            validation: [],
+            bytesPreview: [],
+            dirty: false,
+            canUndo: false,
+            canRedo: false,
+            compareFileName: null,
+            compareDiffs: null,
+            compareByteDiffOffsets: null,
+            compareError: null,
+        });
+        try {
+            const plugin = await registry.resolve(file);
+            if (generation !== loadGeneration)
+                return;
+            if (!plugin) {
+                currentFile = file;
+                engine = null;
+                activePlugin = null;
+                resetHistory();
+                appStore.setState({
+                    status: 'needs-plugin',
+                    fields: {},
+                    validation: [],
+                    bytesPreview: [],
+                    dirty: false,
+                    canUndo: false,
+                    canRedo: false,
+                    error: `Firma no reconocida en '${file.name}'. Selecciona un formato manualmente.`,
+                    notice: null,
+                });
+                return;
+            }
+            await mountEngine(file, plugin, generation);
+        }
+        catch (err) {
+            if (generation !== loadGeneration)
+                return;
+            engine = null;
+            activePlugin = null;
+            resetHistory();
+            fail(err);
+        }
+    },
+    /** Forzar un formato concreto tras una detección fallida. */
+    async forcePlugin(pluginId) {
+        if (!currentFile)
+            return;
+        const plugin = registry.get(pluginId);
+        if (!plugin) {
+            fail(new Error(`Plugin '${pluginId}' no registrado.`));
+            return;
+        }
+        const generation = ++loadGeneration;
+        appStore.setState({ status: 'loading', error: null, notice: null });
+        try {
+            await mountEngine(currentFile, plugin, generation);
+        }
+        catch (err) {
+            if (generation !== loadGeneration)
+                return;
+            engine = null;
+            activePlugin = null;
+            resetHistory();
+            fail(err);
+        }
+    },
+    /**
+     * Escribe un campo. NO repara checksums automáticamente: el usuario debe
+     * ver el estado real de integridad y decidir reparar (o exportar, que
+     * repara siempre). Transparencia antes que magia.
+     */
+    async setField(key, value) {
+        if (!engine)
+            return;
+        try {
+            engine.writeField(key, value);
+            pushHistory();
+            await refreshSnapshot();
+            appStore.setState({ error: null, notice: null });
+            scheduleEngineCrc();
+        }
+        catch (err) {
+            // El buffer queda intacto (writeField valida antes de tocar bytes).
+            appStore.setState({
+                error: err instanceof Error ? err.message : String(err),
+                notice: null,
+            });
+        }
+    },
+    /** Recalcula y escribe todos los checksums `computed` del schema. */
+    async repair() {
+        if (!engine)
+            return;
+        try {
+            await Validator.repair(engine);
+            const changed = pushHistory();
+            await refreshSnapshot();
+            appStore.setState({
+                error: null,
+                notice: changed ? 'Checksums reparados y verificados.' : 'Los checksums ya eran correctos.',
+            });
+            if (changed)
+                scheduleEngineCrc();
+        }
+        catch (err) {
+            fail(err);
+        }
+    },
+    /** Deshace la última edición (writeField o repair). */
+    async undo() {
+        if (!engine || !activePlugin || historyIndex <= 0)
+            return;
+        historyIndex--;
+        engine = BinaryEngine.create(editHistory[historyIndex], activePlugin.schema);
+        await refreshSnapshot();
+        appStore.setState({ error: null, notice: 'Cambio deshecho.' });
+        scheduleEngineCrc();
+    },
+    /** Rehace la edición previamente deshecha. */
+    async redo() {
+        if (!engine || !activePlugin || historyIndex >= editHistory.length - 1)
+            return;
+        historyIndex++;
+        engine = BinaryEngine.create(editHistory[historyIndex], activePlugin.schema);
+        await refreshSnapshot();
+        appStore.setState({ error: null, notice: 'Cambio rehecho.' });
+        scheduleEngineCrc();
+    },
+    /** Exporta el binario. Repara y verifica integridad SIEMPRE antes de entregar. */
+    async exportFile() {
+        if (!engine)
+            return null;
+        try {
+            await activePlugin?.beforeExport?.(engine);
+            await Validator.repair(engine);
+            await Validator.assertValid(engine);
+            const changed = pushHistory();
+            await refreshSnapshot();
+            if (changed)
+                scheduleEngineCrc();
+            appStore.setState({ error: null, notice: 'Archivo reparado, verificado y preparado para descargar.' });
+            return engine.exportBlob();
+        }
+        catch (err) {
+            fail(err);
+            return null;
+        }
+    },
+    /** Serializa el schema activo (para compartir/editar formatos). */
+    exportSchema() {
+        if (!activePlugin)
+            return null;
+        return JSON.stringify(activePlugin.schema, null, 2);
+    },
+    /**
+     * Importa un schema JSON en runtime y lo registra como formato disponible.
+     * Valida la forma mínima antes de registrar.
+     */
+    registerSchemaFromText(jsonText) {
+        try {
+            const parsed = JSON.parse(jsonText);
+            if (parsed && registry.get(parsed.id)) {
+                throw new Error(`Ya existe un formato con id '${parsed.id}'.`);
+            }
+            registry.registerSchemaOnly(parsed, parsed.magic);
+            refreshPlugins();
+            appStore.setState({
+                error: null,
+                notice: `Schema “${parsed.name ?? parsed.id}” importado y validado.`,
+            });
+        }
+        catch (err) {
+            appStore.setState({
+                error: err instanceof Error ? err.message : String(err),
+                notice: null,
+            });
+        }
+    },
+    /**
+     * Compara el archivo activo con uno segundo, usando EL MISMO schema.
+     * Si el segundo archivo no valida contra el schema activo, reporta el
+     * error sin tocar el estado del archivo principal.
+     */
+    async compareWithFile(file) {
+        if (!engine || !activePlugin) {
+            appStore.setState({ compareError: 'Carga primero un archivo principal.' });
+            return;
+        }
+        const baseEngine = engine;
+        const plugin = activePlugin;
+        try {
+            if (file.size > MAX_EDITABLE_FILE_SIZE) {
+                throw new Error(`el archivo supera el límite de ${MAX_EDITABLE_FILE_SIZE} bytes`);
+            }
+            if (plugin.schema.magic) {
+                const needed = plugin.schema.magic.offset + plugin.schema.magic.bytes.length;
+                const header = new DataView(await file.slice(0, needed).arrayBuffer());
+                if (!plugin.detect(header, file.size)) {
+                    throw new Error(`la firma no coincide con '${plugin.displayName}'`);
+                }
+            }
+            const other = await BinaryEngine.fromBlob(file, plugin.schema);
+            if (engine !== baseEngine || activePlugin !== plugin)
+                return;
+            const a = baseEngine.readAll();
+            const b = other.readAll();
+            const diffs = plugin.schema.fields.map(f => ({
+                key: f.key,
+                a: a[f.key],
+                b: b[f.key],
+                changed: !valuesEqual(a[f.key], b[f.key]),
+            }));
+            const end = Math.min(PREVIEW_BYTES, baseEngine.byteLength, other.byteLength);
+            const bytesA = baseEngine.readRange(0, end);
+            const bytesB = other.readRange(0, end);
+            const diffOffsets = new Set();
+            for (let i = 0; i < end; i++) {
+                if (bytesA[i] !== bytesB[i])
+                    diffOffsets.add(i);
+            }
+            appStore.setState({
+                compareFileName: file.name,
+                compareDiffs: diffs,
+                compareByteDiffOffsets: diffOffsets,
+                compareError: null,
+                notice: `Comparación completada con '${file.name}'.`,
+            });
+        }
+        catch (err) {
+            appStore.setState({
+                compareFileName: null,
+                compareDiffs: null,
+                compareByteDiffOffsets: null,
+                compareError: err instanceof Error
+                    ? `'${file.name}' no encaja con el schema activo: ${err.message}`
+                    : String(err),
+            });
+        }
+    },
+    clearCompare() {
+        appStore.setState({
+            compareFileName: null,
+            compareDiffs: null,
+            compareByteDiffOffsets: null,
+            compareError: null,
+        });
+    },
+    reset() {
+        loadGeneration++;
+        snapshotGeneration++;
+        crcGeneration++;
+        if (crcTimer)
+            clearTimeout(crcTimer);
+        crcTimer = null;
+        engine = null;
+        activePlugin = null;
+        currentFile = null;
+        editHistory = [];
+        historyIndex = -1;
+        historyBytes = 0;
+        appStore.setState({ ...initialState, availablePlugins: appStore.getState().availablePlugins });
+    },
+};
+const savegameSchema = { "id": "u404-savegame-v2", "name": "Universo 404 Savegame v2", "version": "1.0.0", "endianness": "little", "minSize": 80, "magic": { "offset": 0, "bytes": [85, 52, 48, 52] }, "fields": [{ "key": "magic", "label": "Firma", "offset": 0, "type": "uint32", "readonly": true }, { "key": "version", "label": "Versión", "offset": 4, "type": "uint16" }, { "key": "flags", "label": "Flags", "offset": 6, "type": "uint16" }, { "key": "playerName", "label": "Nombre", "offset": 8, "type": "string", "length": 16, "encoding": "utf-8" }, { "key": "score", "label": "Puntuación", "offset": 24, "type": "uint32" }, { "key": "playtime", "label": "Tiempo (s)", "offset": 28, "type": "uint64" }, { "key": "posX", "label": "Posición X", "offset": 36, "type": "float32" }, { "key": "posY", "label": "Posición Y", "offset": 40, "type": "float32" }, { "key": "inventory", "label": "Inventario RAW", "offset": 44, "type": "bytes", "length": 16 }, { "key": "highScores", "label": "Mejores puntuaciones", "offset": 60, "type": "array", "itemType": "uint32", "count": 4 }, { "key": "checksum", "label": "CRC32", "offset": 76, "type": "uint32", "computed": "crc32", "range": [0, 76] }] };
+const highscoresSchema = { "id": "u404-highscores-v1", "name": "Universo 404 Tabla de puntuaciones", "version": "1.0.0", "endianness": "little", "minSize": 52, "magic": { "offset": 0, "bytes": [72, 83, 67, 82] }, "fields": [{ "key": "magic", "label": "Firma", "offset": 0, "type": "uint32", "readonly": true }, { "key": "version", "label": "Versión", "offset": 4, "type": "uint16" }, { "key": "count", "label": "Entradas activas", "offset": 6, "type": "uint16" }, { "key": "scores", "label": "Puntuaciones", "offset": 8, "type": "array", "itemType": "uint32", "count": 10 }, { "key": "checksum", "label": "CRC32", "offset": 48, "type": "uint32", "computed": "crc32", "range": [0, 48] }] };
+const cleanupByDocument = new WeakMap();
+function buildSavegameSample() {
+    const buf = new ArrayBuffer(80);
+    const view = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+    bytes.set([0x55, 0x34, 0x30, 0x34], 0); // "U404"
+    view.setUint16(4, 2, true);
+    view.setUint16(6, 0b0001, true);
+    bytes.set(new TextEncoder().encode('Ivan'), 8);
+    view.setUint32(24, 133700, true);
+    view.setBigUint64(28, 3600n, true);
+    view.setFloat32(36, 12.5, true);
+    view.setFloat32(40, -3.25, true);
+    // inventory (16 bytes) queda a 0.
+    const scores = [500, 450, 300, 100];
+    scores.forEach((v, i) => view.setUint32(60 + i * 4, v, true));
+    // El checksum (offset 76) queda a 0 A PROPÓSITO: demuestra la detección
+    // de corrupción y el flujo de reparación desde el primer segundo.
+    return new File([buf], 'ejemplo.u404bin', { type: 'application/octet-stream' });
+}
+function buildHighscoresSample() {
+    const buf = new ArrayBuffer(52);
+    const view = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+    bytes.set([0x48, 0x53, 0x43, 0x52], 0); // "HSCR"
+    view.setUint16(4, 1, true);
+    view.setUint16(6, 6, true); // 6 entradas activas de 10 posibles
+    const scores = [9999, 8500, 7200, 6100, 4000, 1500, 0, 0, 0, 0];
+    scores.forEach((v, i) => view.setUint32(8 + i * 4, v, true));
+    // checksum (offset 48, 4 bytes) queda a 0 A PROPÓSITO: mismo patrón
+    // de demostración de corrupción/reparación que el savegame.
+    return new File([buf], 'tabla.hscr', { type: 'application/octet-stream' });
+}
+/** Biblioteca de formatos empaquetados: cada uno con su schema y un archivo
+ *  de muestra generado en memoria (nada se descarga de red). */
+function buildLibrary() {
+    return [
+        {
+            schema: savegameSchema,
+            description: 'Savegame con campos escalares + un array de 4 puntuaciones (uint32).',
+            buildSample: buildSavegameSample,
+        },
+        {
+            schema: highscoresSchema,
+            description: 'Tabla de 10 puntuaciones — demuestra un array como contenido principal.',
+            buildSample: buildHighscoresSample,
+        },
+    ];
+}
+function bootstrap() {
+    for (const entry of buildLibrary()) {
+        if (!registry.get(entry.schema.id)) {
+            registry.registerSchemaOnly(entry.schema);
+        }
+    }
+    actions.init();
+}
+/** Mantiene compatibilidad con los tests existentes (smoke, e2e). */
+function buildSampleFile() {
+    return buildSavegameSample();
+}
+/* ── Helpers ─────────────────────────────────────────────────────── */
+function el(doc, tag, attrs = {}, text) {
+    const node = doc.createElement(tag);
+    for (const [k, v] of Object.entries(attrs))
+        node.setAttribute(k, v);
+    if (text !== undefined)
+        node.textContent = text;
+    return node;
+}
+function hexBytes(v) {
+    return Array.from(v, b => b.toString(16).padStart(2, '0')).join(' ');
+}
+function parseHexBytes(text, expectedLen) {
+    const clean = text.replace(/[\s,]+/g, '');
+    if (!/^[0-9a-fA-F]*$/.test(clean) || clean.length % 2 !== 0) {
+        throw new Error('Hex inválido: usa pares hexadecimales, p. ej. "aa bb 0c".');
+    }
+    const out = new Uint8Array(clean.length / 2);
+    for (let i = 0; i < out.length; i++) {
+        out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    }
+    if (out.length !== expectedLen) {
+        throw new Error(`Se esperaban ${expectedLen} bytes, recibidos ${out.length}.`);
+    }
+    return out;
+}
+function fmtScalar(type, v) {
+    if (v instanceof Uint8Array)
+        return hexBytes(v);
+    if (typeof v === 'bigint')
+        return v.toString();
+    void type;
+    return String(v);
+}
+function fmtValue(field, v) {
+    if (Array.isArray(v))
+        return v.map(x => fmtScalar(field.itemType ?? 'uint8', x)).join(', ');
+    return fmtScalar(field.type, v);
+}
+function humanBytes(bytes) {
+    if (bytes < 1024)
+        return `${bytes} B`;
+    const units = ['KiB', 'MiB', 'GiB'];
+    let value = bytes;
+    let unit = -1;
+    do {
+        value /= 1024;
+        unit++;
+    } while (value >= 1024 && unit < units.length - 1);
+    return `${value.toLocaleString('es-ES', { maximumFractionDigits: 1 })} ${units[unit]}`;
+}
+function inputModeFor(type) {
+    if (type === 'float32' || type === 'float64')
+        return 'decimal';
+    if (type.startsWith('uint') || type.startsWith('int'))
+        return 'numeric';
+    return 'text';
+}
+function parseScalar(type, itemLength, raw) {
+    switch (type) {
+        case 'string': return raw;
+        case 'bytes': return parseHexBytes(raw, itemLength ?? 0);
+        case 'uint64':
+        case 'int64': {
+            try {
+                return BigInt(raw.trim());
+            }
+            catch {
+                throw new Error(`'${raw}' no es un entero de 64 bits válido.`);
+            }
+        }
+        case 'float32':
+        case 'float64': {
+            const n = Number(raw);
+            if (!Number.isFinite(n))
+                throw new Error(`'${raw}' no es un número válido.`);
+            return n;
+        }
+        default: {
+            const n = Number(raw);
+            if (!Number.isInteger(n))
+                throw new Error(`'${raw}' no es un entero válido.`);
+            return n;
+        }
+    }
+}
+function parseInput(field, raw) {
+    return parseScalar(field.type, field.length, raw);
+}
+function download(doc, blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = el(doc, 'a', { href: url, download: name });
+    doc.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/* ── Render ──────────────────────────────────────────────────────── */
+function renderStatus(doc, root, s) {
+    root.replaceChildren(el(doc, 'h2', {}, 'Estado del archivo'));
+    const labels = {
+        idle: 'Sin archivo',
+        loading: 'Cargando',
+        ready: 'Preparado',
+        'needs-plugin': 'Formato requerido',
+        error: 'Error',
+    };
+    const dl = el(doc, 'dl');
+    const add = (t, dNode) => {
+        dl.appendChild(el(doc, 'dt', {}, t));
+        const dd = el(doc, 'dd');
+        dd.appendChild(dNode);
+        dl.appendChild(dd);
+    };
+    add('Estado', el(doc, 'span', { class: `tag tag-${s.status}` }, labels[s.status]));
+    add('Archivo', el(doc, 'span', {}, s.fileName ? `${s.fileName} · ${humanBytes(s.fileSize)}` : '—'));
+    add('Formato', el(doc, 'span', {}, s.pluginId ?? '—'));
+    add('Cambios sin guardar', el(doc, 'span', {}, s.dirty ? 'Sí' : 'No'));
+    if (s.fileCrc32) {
+        add('CRC32 actual', el(doc, 'code', {}, s.fileCrc32));
+    }
+    else if (s.workerProgress > 0 && s.workerProgress < 1) {
+        add('CRC32 actual', el(doc, 'span', {}, `Calculando… ${Math.round(s.workerProgress * 100)} %`));
+    }
+    root.appendChild(dl);
+}
+function renderFields(doc, root, s) {
+    root.replaceChildren(el(doc, 'h2', {}, 'Campos'));
+    if (s.status !== 'ready') {
+        root.appendChild(el(doc, 'p', { class: 'muted' }, 'Carga un archivo para editar sus campos.'));
+        return;
+    }
+    const plugin = registry.get(s.pluginId ?? '');
+    if (!plugin)
+        return;
+    const diffByKey = new Map((s.compareDiffs ?? []).map(d => [d.key, d]));
+    const table = el(doc, 'table', { class: 'fields-table' });
+    table.appendChild(el(doc, 'caption', { class: 'sr-only' }, 'Campos editables del archivo binario'));
+    const thead = el(doc, 'thead');
+    const headRow = el(doc, 'tr');
+    headRow.appendChild(el(doc, 'th', { scope: 'col' }, 'Campo'));
+    headRow.appendChild(el(doc, 'th', { scope: 'col' }, 'Valor'));
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    const tbody = el(doc, 'tbody');
+    for (const field of plugin.schema.fields) {
+        const tr = el(doc, 'tr', { class: 'field-row', 'data-key': field.key });
+        const diff = diffByKey.get(field.key);
+        if (diff?.changed)
+            tr.classList.add('diff-row');
+        const label = field.label ?? field.key;
+        const tdKey = el(doc, 'th', { scope: 'row' });
+        tdKey.appendChild(el(doc, 'span', { class: 'fkey' }, label));
+        const typeLabel = field.type === 'array'
+            ? `array[${field.itemType}×${field.count}] @${field.offset}`
+            : `${field.type} @${field.offset}`;
+        tdKey.appendChild(el(doc, 'span', { class: 'ftype' }, ` ${typeLabel}`));
+        if (diff?.changed)
+            tdKey.appendChild(el(doc, 'span', { class: 'diff-badge' }, 'DIFF'));
+        tr.appendChild(tdKey);
+        const tdVal = el(doc, 'td');
+        const value = s.fields[field.key];
+        if (field.readonly || field.computed) {
+            const span = el(doc, 'code', {}, value === undefined ? '—' : fmtValue(field, value));
+            if (field.computed)
+                span.classList.add('computed');
+            tdVal.appendChild(span);
+        }
+        else if (field.type === 'array') {
+            const grid = el(doc, 'div', { class: 'array-grid' });
+            const items = Array.isArray(value) ? value : [];
+            items.forEach((item, i) => {
+                const input = el(doc, 'input', {
+                    type: 'text',
+                    value: fmtScalar(field.itemType ?? 'uint8', item),
+                    'aria-label': `${label} [${i}]`,
+                    'data-key': field.key,
+                    'data-index': String(i),
+                    spellcheck: 'false',
+                    autocomplete: 'off',
+                    inputmode: inputModeFor(field.itemType ?? 'uint8'),
+                });
+                input.addEventListener('change', () => {
+                    try {
+                        const parsed = parseScalar(field.itemType ?? 'uint8', field.itemLength, input.value);
+                        const next = items.slice();
+                        next[i] = parsed;
+                        void actions.setField(field.key, next);
+                    }
+                    catch (err) {
+                        appStore.setState({ error: err instanceof Error ? err.message : String(err) });
+                    }
+                });
+                grid.appendChild(input);
+            });
+            tdVal.appendChild(grid);
+        }
+        else {
+            const input = el(doc, 'input', {
+                type: 'text',
+                value: value === undefined ? '' : fmtValue(field, value),
+                'aria-label': label,
+                'data-key': field.key,
+                spellcheck: 'false',
+                autocomplete: 'off',
+                inputmode: inputModeFor(field.type),
+            });
+            input.addEventListener('change', () => {
+                try {
+                    void actions.setField(field.key, parseInput(field, input.value));
+                }
+                catch (err) {
+                    appStore.setState({ error: err instanceof Error ? err.message : String(err) });
+                }
+            });
+            tdVal.appendChild(input);
+        }
+        if (diff && diff.changed && !Array.isArray(diff.b)) {
+            tdVal.appendChild(el(doc, 'span', { class: 'diff-other' }, `otro: ${fmtScalar(field.type, diff.b)}`));
+        }
+        tr.appendChild(tdVal);
+        tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    root.appendChild(table);
+}
+function renderValidation(doc, root, s) {
+    root.replaceChildren(el(doc, 'h2', {}, 'Integridad'));
+    if (s.validation.length === 0) {
+        root.appendChild(el(doc, 'p', { class: 'muted' }, 'Sin campos de checksum en este formato.'));
+        return;
+    }
+    const ul = el(doc, 'ul');
+    let anyBad = false;
+    for (const r of s.validation) {
+        if (!r.valid)
+            anyBad = true;
+        ul.appendChild(el(doc, 'li', { class: r.valid ? 'ok' : 'bad' }, r.valid
+            ? `${r.key} (${r.kind}): válido — ${r.actual}`
+            : `${r.key} (${r.kind}): CORRUPTO — almacenado ${r.expected}, correcto ${r.actual}`));
+    }
+    root.appendChild(ul);
+    if (anyBad) {
+        const btn = el(doc, 'button', { class: 'primary' }, 'Reparar checksums');
+        btn.addEventListener('click', () => void actions.repair());
+        root.appendChild(btn);
+    }
+}
+function buildFieldRanges(schema) {
+    return schema.fields.map((f, i) => ({
+        key: f.key,
+        start: f.offset,
+        end: f.offset + fieldByteLength(f),
+        computed: !!f.computed,
+        parity: i % 2,
+    }));
+}
+function renderByteMap(doc, root, s) {
+    root.replaceChildren(el(doc, 'h2', {}, s.compareDiffs ? 'Mapa de bytes (diferencias resaltadas)' : 'Mapa de bytes'));
+    if (s.bytesPreview.length === 0) {
+        root.appendChild(el(doc, 'p', { class: 'muted' }, '—'));
+        return;
+    }
+    const plugin = registry.get(s.pluginId ?? '');
+    const ranges = plugin ? buildFieldRanges(plugin.schema) : [];
+    const fieldAt = (offset) => ranges.find(r => offset >= r.start && offset < r.end);
+    const diffOffsets = s.compareByteDiffOffsets;
+    const wrap = el(doc, 'div', { class: 'bytemap-wrap' });
+    const table = el(doc, 'table', { class: 'bytemap' });
+    const headRow = el(doc, 'tr');
+    headRow.appendChild(el(doc, 'th', { class: 'corner' }, '·'));
+    for (let c = 0; c < 16; c++)
+        headRow.appendChild(el(doc, 'th', {}, c.toString(16).padStart(2, '0')));
+    table.appendChild(headRow);
+    for (let off = 0; off < s.bytesPreview.length; off += 16) {
+        const row = el(doc, 'tr');
+        row.appendChild(el(doc, 'td', { class: 'offset' }, off.toString(16).padStart(4, '0')));
+        for (let c = 0; c < 16; c++) {
+            const idx = off + c;
+            const val = s.bytesPreview[idx];
+            const td = el(doc, 'td', { class: 'byte' });
+            if (val === undefined) {
+                row.appendChild(td);
+                continue;
+            }
+            const hex = val.toString(16).padStart(2, '0');
+            td.textContent = hex;
+            const field = fieldAt(idx);
+            if (field) {
+                td.setAttribute('data-field', field.key);
+                td.classList.add(field.computed ? 'f-computed' : (field.parity ? 'f-odd' : 'f-even'));
+                td.title = field.key;
+            }
+            else {
+                td.classList.add('unmapped');
+                if (val === 0)
+                    td.classList.add('zero');
+            }
+            if (diffOffsets?.has(idx)) {
+                td.classList.add('byte-diff');
+                td.title = (td.title ? td.title + ' — ' : '') + 'difiere del archivo comparado';
+            }
+            row.appendChild(td);
+        }
+        table.appendChild(row);
+    }
+    wrap.appendChild(table);
+    root.appendChild(wrap);
+    const legend = el(doc, 'div', { class: 'bytemap-legend' });
+    const mkLegendItem = (color, label) => {
+        const span = el(doc, 'span');
+        const i = el(doc, 'i');
+        i.style.background = color;
+        span.appendChild(i);
+        span.appendChild(doc.createTextNode(label));
+        return span;
+    };
+    if (ranges.length > 0) {
+        legend.appendChild(mkLegendItem('rgba(94,234,212,0.09)', 'campo'));
+        legend.appendChild(mkLegendItem('rgba(251,191,36,0.35)', 'checksum calculado'));
+        legend.appendChild(mkLegendItem('rgba(255,255,255,0.025)', 'sin mapear'));
+    }
+    if (diffOffsets)
+        legend.appendChild(mkLegendItem('rgba(251,113,133,0.55)', 'difiere del archivo comparado'));
+    if (legend.childNodes.length > 0)
+        root.appendChild(legend);
+    // Vínculo cruzado: pasar el ratón por un byte resalta su fila de campo.
+    wrap.addEventListener('mousemove', (e) => {
+        const target = e.target.closest('td.byte[data-field]');
+        const key = target?.getAttribute('data-field') ?? null;
+        doc.querySelectorAll('tr.field-row').forEach(tr => {
+            tr.classList.toggle('linked', tr.getAttribute('data-key') === key);
+        });
+        doc.querySelectorAll('td.byte.hot').forEach(td => td.classList.remove('hot'));
+        if (key) {
+            doc.querySelectorAll('td.byte[data-field]').forEach(td => {
+                if (td.getAttribute('data-field') === key)
+                    td.classList.add('hot');
+            });
+        }
+    });
+    wrap.addEventListener('mouseleave', () => {
+        doc.querySelectorAll('tr.field-row.linked').forEach(tr => tr.classList.remove('linked'));
+        doc.querySelectorAll('td.byte.hot').forEach(td => td.classList.remove('hot'));
+    });
+}
+function renderCompare(doc, root, s) {
+    root.replaceChildren(el(doc, 'h2', {}, 'Comparar'));
+    if (s.status !== 'ready') {
+        root.appendChild(el(doc, 'p', { class: 'muted' }, 'Carga un archivo principal para poder compararlo con otro.'));
+        return;
+    }
+    const compareInput = el(doc, 'input', { type: 'file', hidden: '', 'aria-hidden': 'true' });
+    compareInput.addEventListener('change', () => {
+        const f = compareInput.files?.[0];
+        if (f)
+            void actions.compareWithFile(f);
+        compareInput.value = '';
+    });
+    root.appendChild(compareInput);
+    const btnRow = el(doc, 'div', { class: 'compare-actions' });
+    const openBtn = el(doc, 'button', {}, 'Comparar con otro archivo…');
+    openBtn.addEventListener('click', () => compareInput.click());
+    btnRow.appendChild(openBtn);
+    if (s.compareFileName) {
+        const clearBtn = el(doc, 'button', {}, 'Quitar comparación');
+        clearBtn.addEventListener('click', () => actions.clearCompare());
+        btnRow.appendChild(clearBtn);
+    }
+    root.appendChild(btnRow);
+    if (s.compareError) {
+        root.appendChild(el(doc, 'p', { class: 'err', role: 'alert' }, s.compareError));
+        return;
+    }
+    if (!s.compareDiffs) {
+        root.appendChild(el(doc, 'p', { class: 'muted' }, 'Sin comparación activa.'));
+        return;
+    }
+    const changed = s.compareDiffs.filter((d) => d.changed);
+    const summary = el(doc, 'p', { class: 'muted' }, `${s.fileName} vs. ${s.compareFileName}: ${changed.length} de ${s.compareDiffs.length} campos difieren.`);
+    root.appendChild(summary);
+    if (changed.length > 0) {
+        const ul = el(doc, 'ul');
+        for (const d of changed) {
+            const aTxt = Array.isArray(d.a) ? `[${d.a.map(v => fmtScalar('', v)).join(', ')}]` : fmtScalar('', d.a);
+            const bTxt = Array.isArray(d.b) ? `[${d.b.map(v => fmtScalar('', v)).join(', ')}]` : fmtScalar('', d.b);
+            ul.appendChild(el(doc, 'li', { class: 'bad' }, `${d.key}: ${aTxt} → ${bTxt}`));
+        }
+        root.appendChild(ul);
+    }
+}
+function renderLibrary(doc, root, library) {
+    root.replaceChildren(el(doc, 'h2', {}, 'Biblioteca de formatos'));
+    const grid = el(doc, 'div', { class: 'library-grid' });
+    for (const entry of library) {
+        const card = el(doc, 'div', { class: 'library-card' });
+        card.appendChild(el(doc, 'strong', {}, entry.schema.name ?? entry.schema.id));
+        card.appendChild(el(doc, 'p', { class: 'muted' }, entry.description));
+        const btn = el(doc, 'button', { type: 'button' }, 'Cargar ejemplo');
+        btn.addEventListener('click', () => void actions.loadFile(entry.buildSample()));
+        card.appendChild(btn);
+        grid.appendChild(card);
+    }
+    root.appendChild(grid);
+}
+function renderNotice(doc, root, s) {
+    root.replaceChildren();
+    if (!s.notice) {
+        root.hidden = true;
+        return;
+    }
+    root.hidden = false;
+    root.appendChild(el(doc, 'p', { class: 'notice', role: 'status' }, s.notice));
+}
+function renderError(doc, root, s) {
+    root.replaceChildren();
+    if (!s.error) {
+        root.hidden = true;
+        return;
+    }
+    root.hidden = false;
+    root.appendChild(el(doc, 'p', { role: 'alert', class: 'err' }, s.error));
+}
+function renderPluginChoice(doc, root, s) {
+    root.replaceChildren();
+    if (s.status !== 'needs-plugin') {
+        root.hidden = true;
+        return;
+    }
+    root.hidden = false;
+    root.appendChild(el(doc, 'h2', {}, 'Selecciona formato'));
+    const select = el(doc, 'select', { 'aria-label': 'Formato a aplicar' });
+    for (const p of s.availablePlugins) {
+        select.appendChild(el(doc, 'option', { value: p.id }, p.name));
+    }
+    const btn = el(doc, 'button', { class: 'primary', type: 'button' }, 'Aplicar formato');
+    btn.addEventListener('click', () => void actions.forcePlugin(select.value));
+    root.appendChild(select);
+    root.appendChild(btn);
+}
+/* ── Montaje ─────────────────────────────────────────────────────── */
+function initApp(doc) {
+    cleanupByDocument.get(doc)?.();
+    bootstrap();
+    const library = buildLibrary();
+    const $toolbar = doc.querySelector('#toolbar');
+    const $notice = doc.querySelector('#notice');
+    const $error = doc.querySelector('#error');
+    const $status = doc.querySelector('#status');
+    const $choice = doc.querySelector('#plugin-choice');
+    const $fields = doc.querySelector('#fields');
+    const $validation = doc.querySelector('#validation');
+    const $compare = doc.querySelector('#compare');
+    const $hex = doc.querySelector('#hex');
+    const $library = doc.querySelector('#library');
+    /* Toolbar */
+    const fileInput = el(doc, 'input', { type: 'file', accept: '.bin,.dat,.sav,.hscr,.u404bin,application/octet-stream', hidden: '', 'aria-hidden': 'true' });
+    fileInput.addEventListener('change', () => {
+        const f = fileInput.files?.[0];
+        if (f)
+            void actions.loadFile(f);
+        fileInput.value = '';
+    });
+    const schemaInput = el(doc, 'input', { type: 'file', accept: '.json', hidden: '', 'aria-hidden': 'true' });
+    schemaInput.addEventListener('change', async () => {
+        const f = schemaInput.files?.[0];
+        if (f)
+            actions.registerSchemaFromText(await f.text());
+        schemaInput.value = '';
+    });
+    const mkBtn = (label, onClick, cls = '') => {
+        const attrs = { type: 'button' };
+        if (cls)
+            attrs.class = cls;
+        const b = el(doc, 'button', attrs, label);
+        b.addEventListener('click', onClick);
+        return b;
+    };
+    const undoBtn = mkBtn('Deshacer', () => void actions.undo());
+    const redoBtn = mkBtn('Rehacer', () => void actions.redo());
+    const openBtn = mkBtn('Abrir .bin', () => fileInput.click(), 'primary');
+    const importSchemaBtn = mkBtn('Importar schema', () => schemaInput.click());
+    const exportBinBtn = mkBtn('Exportar .bin', async () => {
+        const blob = await actions.exportFile();
+        const name = appStore.getState().fileName ?? 'archivo.bin';
+        if (blob)
+            download(doc, blob, name.replace(/(\.[^.]+)?$/, '.editado$1'));
+    });
+    const exportSchemaBtn = mkBtn('Exportar schema', () => {
+        const json = actions.exportSchema();
+        if (json) {
+            download(doc, new Blob([json], { type: 'application/json' }), `${appStore.getState().pluginId ?? 'schema'}.schema.json`);
+        }
+    });
+    const toolbarHint = el(doc, 'p', { class: 'toolbar-hint' }, `También puedes arrastrar un archivo aquí. Límite seguro: ${humanBytes(MAX_EDITABLE_FILE_SIZE)}.`);
+    $toolbar.replaceChildren(fileInput, schemaInput, openBtn, importSchemaBtn, exportBinBtn, exportSchemaBtn, undoBtn, redoBtn, toolbarHint);
+    /* Deshacer/rehacer también por teclado. */
+    const onKeyDown = (e) => {
+        const ke = e;
+        if (!(ke.ctrlKey || ke.metaKey))
+            return;
+        if (ke.key.toLowerCase() === 'z' && !ke.shiftKey) {
+            ke.preventDefault();
+            void actions.undo();
+        }
+        else if (ke.key.toLowerCase() === 'z' && ke.shiftKey) {
+            ke.preventDefault();
+            void actions.redo();
+        }
+        else if (ke.key.toLowerCase() === 'y') {
+            ke.preventDefault();
+            void actions.redo();
+        }
+    };
+    /* Drag & drop global */
+    const onDragEnter = (e) => {
+        e.preventDefault();
+        doc.querySelector('#app')?.classList.add('is-dragging');
+    };
+    const onDragOver = (e) => e.preventDefault();
+    const onDragLeave = (e) => {
+        if (!e.relatedTarget)
+            doc.querySelector('#app')?.classList.remove('is-dragging');
+    };
+    const onDrop = (e) => {
+        e.preventDefault();
+        doc.querySelector('#app')?.classList.remove('is-dragging');
+        const f = e.dataTransfer?.files?.[0];
+        if (f)
+            void actions.loadFile(f);
+    };
+    doc.addEventListener('keydown', onKeyDown);
+    doc.addEventListener('dragenter', onDragEnter);
+    doc.addEventListener('dragover', onDragOver);
+    doc.addEventListener('dragleave', onDragLeave);
+    doc.addEventListener('drop', onDrop);
+    renderLibrary(doc, $library, library);
+    /* Render reactivo */
+    const unsubscribe = appStore.subscribe(state => {
+        const safe = (name, fn) => {
+            try {
+                fn();
+            }
+            catch (err) {
+                console.error(`[BinForge] error renderizando '${name}':`, err);
+            }
+        };
+        safe('notice', () => renderNotice(doc, $notice, state));
+        safe('error', () => renderError(doc, $error, state));
+        safe('status', () => renderStatus(doc, $status, state));
+        safe('plugin-choice', () => renderPluginChoice(doc, $choice, state));
+        safe('fields', () => renderFields(doc, $fields, state));
+        safe('validation', () => renderValidation(doc, $validation, state));
+        safe('compare', () => renderCompare(doc, $compare, state));
+        safe('bytemap', () => renderByteMap(doc, $hex, state));
+        const ready = state.status === 'ready';
+        exportBinBtn.toggleAttribute('disabled', !ready);
+        exportSchemaBtn.toggleAttribute('disabled', !ready);
+        undoBtn.toggleAttribute('disabled', !state.canUndo);
+        redoBtn.toggleAttribute('disabled', !state.canRedo);
+    });
+    cleanupByDocument.set(doc, () => {
+        unsubscribe();
+        doc.removeEventListener('keydown', onKeyDown);
+        doc.removeEventListener('dragenter', onDragEnter);
+        doc.removeEventListener('dragover', onDragOver);
+        doc.removeEventListener('dragleave', onDragLeave);
+        doc.removeEventListener('drop', onDrop);
+    });
+    // Primer render con el estado actual.
+    appStore.setState({});
+}
+const workerSource = "/**\n * src/workers/binary.worker.js\n * Plain JS, sin imports. Motivo: se embebe como texto (?raw) y se\n * instancia v\u00eda Blob URL, para que el Worker funcione tambi\u00e9n cuando la\n * app se abre con doble clic (file://), donde los Worker de tipo m\u00f3dulo\n * con imports externos no cargan. Duplica el c\u00e1lculo de CRC32 en ~15\n * l\u00edneas \u2014 precio peque\u00f1o por evitar una dependencia de red/disco en\n * runtime. Cubierto indirectamente por los tests de crc32 en Validator\n * (mismo algoritmo, mismos vectores).\n *\n * Procesa el Blob por chunks de 4 MB v\u00eda Blob.slice y emite progreso.\n * El editor aplica adem\u00e1s un l\u00edmite de 32 MiB porque conserva snapshots\n * completos para deshacer y exportar sin p\u00e9rdida.\n */\n\nconst CHUNK_SIZE = 4 * 1024 * 1024;\n\nconst CRC_TABLE = (() => {\n  const table = new Uint32Array(256);\n  for (let i = 0; i < 256; i++) {\n    let c = i;\n    for (let k = 0; k < 8; k++) {\n      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;\n    }\n    table[i] = c >>> 0;\n  }\n  return table;\n})();\n\nfunction crc32(data, seed) {\n  let crc = seed;\n  for (let i = 0; i < data.length; i++) {\n    crc = CRC_TABLE[(crc ^ data[i]) & 0xff] ^ (crc >>> 8);\n  }\n  return crc >>> 0;\n}\n\nasync function* chunks(blob, start, end) {\n  for (let offset = start; offset < end; offset += CHUNK_SIZE) {\n    const slice = blob.slice(offset, Math.min(offset + CHUNK_SIZE, end));\n    yield new Uint8Array(await slice.arrayBuffer());\n  }\n}\n\nself.onmessage = async (ev) => {\n  const req = ev.data;\n  try {\n    if (!req || typeof req !== 'object' || !Number.isInteger(req.id)) {\n      throw new Error('Solicitud de worker inv\u00e1lida.');\n    }\n    if (!(req.blob instanceof Blob)) throw new Error('La operaci\u00f3n requiere un Blob v\u00e1lido.');\n    const start = req.start ?? 0;\n    const end = req.end ?? req.blob.size;\n    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end > req.blob.size) {\n      throw new Error(`Rango inv\u00e1lido [${start}, ${end}) para Blob de ${req.blob.size} bytes.`);\n    }\n    const total = end - start;\n\n    if (req.op === 'crc32') {\n      let crc = 0xffffffff;\n      let done = 0;\n      for await (const chunk of chunks(req.blob, start, end)) {\n        crc = crc32(chunk, crc);\n        done += chunk.byteLength;\n        self.postMessage({ id: req.id, progress: total ? done / total : 1 });\n      }\n      self.postMessage({ id: req.id, ok: true, result: (crc ^ 0xffffffff) >>> 0 });\n      return;\n    }\n\n    if (req.op === 'sha256') {\n      const buf = await req.blob.slice(start, end).arrayBuffer();\n      self.postMessage({ id: req.id, progress: 1 });\n      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));\n      self.postMessage({ id: req.id, ok: true, result: digest });\n      return;\n    }\n\n    if (req.op === 'scan-magic') {\n      const magic = req.magic;\n      if (!Array.isArray(magic) || magic.length === 0 || magic.length > 256 ||\n          magic.some(byte => !Number.isInteger(byte) || byte < 0 || byte > 255)) {\n        throw new Error('Firma de b\u00fasqueda inv\u00e1lida.');\n      }\n      const limit = Math.min(req.limit ?? req.blob.size, req.blob.size);\n      let carry = new Uint8Array(0);\n      let base = 0;\n      for await (const chunk of chunks(req.blob, 0, limit)) {\n        const merged = new Uint8Array(carry.length + chunk.length);\n        merged.set(carry, 0);\n        merged.set(chunk, carry.length);\n\n        let found = -1;\n        outer: for (let i = 0; i <= merged.length - magic.length; i++) {\n          for (let j = 0; j < magic.length; j++) {\n            if (merged[i + j] !== magic[j]) continue outer;\n          }\n          found = base - carry.length + i;\n          break;\n        }\n        if (found !== -1) {\n          self.postMessage({ id: req.id, ok: true, result: found });\n          return;\n        }\n        carry = merged.slice(Math.max(0, merged.length - (magic.length - 1)));\n        base += chunk.length;\n        self.postMessage({ id: req.id, progress: limit ? base / limit : 1 });\n      }\n      self.postMessage({ id: req.id, ok: true, result: -1 });\n      return;\n    }\n\n    throw new Error(`Operaci\u00f3n de worker desconocida: '${req.op}'.`);\n  } catch (err) {\n    self.postMessage({ id: req.id, ok: false, error: err instanceof Error ? err.message : String(err) });\n  }\n};\n";
+/* --- src/ui/main.ts --- */
+/**
+ * src/ui/main.ts — entrada de la aplicación en navegador.
+ *
+ * El worker se embebe como texto (import `?raw`) y se instancia vía
+ * Blob URL en runtime — NO como archivo externo. Es deliberado: la app
+ * debe abrirse con doble clic (file://), donde un Worker de tipo módulo
+ * cargado por URL relativa no funciona en todos los navegadores/contextos.
+ * Con Blob, el worker corre sin ninguna petición de red o de disco.
+ */
+try {
+    const blob = new Blob([workerSource], { type: 'application/javascript' });
+    const workerUrl = URL.createObjectURL(blob);
+    const worker = new Worker(workerUrl);
+    URL.revokeObjectURL(workerUrl);
+    const workerBridge = new WorkerBridge(worker);
+    attachWorker(workerBridge);
+    window.addEventListener('pagehide', () => workerBridge.dispose(), { once: true });
+}
+catch (err) {
+    // Sin soporte de Worker en este contexto: la app sigue funcionando
+    // (el CRC32 del archivo completo queda deshabilitado, nada más).
+    console.warn('[BinForge] Worker no disponible:', err);
+}
+initApp(document);
+void actions.loadFile(buildSampleFile());
+
+</script>
+</body>
+</html>

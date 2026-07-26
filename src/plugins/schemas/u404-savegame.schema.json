@@ -1,0 +1,21 @@
+{
+  "id": "u404-savegame-v2",
+  "name": "Universo 404 Savegame v2",
+  "version": "1.0.0",
+  "endianness": "little",
+  "minSize": 80,
+  "magic": { "offset": 0, "bytes": [85, 52, 48, 52] },
+  "fields": [
+    { "key": "magic",      "label": "Firma",            "offset": 0,  "type": "uint32", "readonly": true },
+    { "key": "version",    "label": "Versión",          "offset": 4,  "type": "uint16" },
+    { "key": "flags",      "label": "Flags",            "offset": 6,  "type": "uint16" },
+    { "key": "playerName", "label": "Nombre",           "offset": 8,  "type": "string", "length": 16, "encoding": "utf-8" },
+    { "key": "score",      "label": "Puntuación",       "offset": 24, "type": "uint32" },
+    { "key": "playtime",   "label": "Tiempo (s)",       "offset": 28, "type": "uint64" },
+    { "key": "posX",       "label": "Posición X",       "offset": 36, "type": "float32" },
+    { "key": "posY",       "label": "Posición Y",       "offset": 40, "type": "float32" },
+    { "key": "inventory",  "label": "Inventario RAW",   "offset": 44, "type": "bytes",  "length": 16 },
+    { "key": "highScores", "label": "Mejores puntuaciones", "offset": 60, "type": "array", "itemType": "uint32", "count": 4 },
+    { "key": "checksum",   "label": "CRC32",            "offset": 76, "type": "uint32", "computed": "crc32", "range": [0, 76] }
+  ]
+}

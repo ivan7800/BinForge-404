@@ -1,0 +1,38 @@
+{
+  "name": "binforge-404",
+  "version": "3.1.1",
+  "description": "Editor local de archivos binarios guiado por schemas, con validación de integridad, comparación y exportación segura.",
+  "type": "module",
+  "author": "Ivan Roig",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ivan7800/binforge-404.git"
+  },
+  "homepage": "https://ivan7800.github.io/binforge-404/",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run test:unit",
+    "test:unit": "vitest run tests/engine.test.ts tests/validator.test.ts tests/store.test.ts tests/ui.smoke.test.ts",
+    "test:e2e": "npm run build && BINFORGE_E2E_REQUIRED=1 vitest run tests/e2e-file-protocol.test.ts",
+    "check": "npm run typecheck && npm run test:unit && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "jsdom": "^29.1.1",
+    "playwright": "^1.48.0",
+    "playwright-core": "^1.48.0",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0",
+    "vite-plugin-singlefile": "^2.3.3",
+    "vitest": "^2.1.0"
+  },
+  "packageManager": "npm@10.9.2",
+  "engines": {
+    "node": ">=20.19 <25",
+    "npm": ">=10"
+  }
+}

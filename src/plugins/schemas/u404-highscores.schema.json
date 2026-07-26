@@ -1,0 +1,56 @@
+{
+  "id": "u404-highscores-v1",
+  "name": "Universo 404 Tabla de puntuaciones",
+  "version": "1.0.0",
+  "endianness": "little",
+  "minSize": 52,
+  "magic": {
+    "offset": 0,
+    "bytes": [
+      72,
+      83,
+      67,
+      82
+    ]
+  },
+  "fields": [
+    {
+      "key": "magic",
+      "label": "Firma",
+      "offset": 0,
+      "type": "uint32",
+      "readonly": true
+    },
+    {
+      "key": "version",
+      "label": "Versión",
+      "offset": 4,
+      "type": "uint16"
+    },
+    {
+      "key": "count",
+      "label": "Entradas activas",
+      "offset": 6,
+      "type": "uint16"
+    },
+    {
+      "key": "scores",
+      "label": "Puntuaciones",
+      "offset": 8,
+      "type": "array",
+      "itemType": "uint32",
+      "count": 10
+    },
+    {
+      "key": "checksum",
+      "label": "CRC32",
+      "offset": 48,
+      "type": "uint32",
+      "computed": "crc32",
+      "range": [
+        0,
+        48
+      ]
+    }
+  ]
+}
